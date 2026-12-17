@@ -37,8 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.chesscub.app.feature.board.CharacterPose
-import com.chesscub.app.feature.board.ChessPieceArt
 import com.chesscub.app.theme.SunnyGold
 import com.chesscub.engine.Piece
 import com.chesscub.engine.PieceType
@@ -164,13 +162,13 @@ fun CaptureTheatreOverlay(
                         )
                     }
 
-                    // Victim piece (gets playfully flattened / popped with surprised O-eyes)
-                    ChessPieceArt(
+                    // Victim character (gets playfully flattened / popped with surprised O-eyes)
+                    CaptureCharacterArt(
                         piece = event.victim,
                         pose = if (t >= 0.30f) CharacterPose.SURPRISED else CharacterPose.IDLE,
                         animPhase = impactT,
                         modifier = Modifier
-                            .size(80.dp)
+                            .size(84.dp)
                             .offset { IntOffset(40, victimOffsetY.roundToInt()) }
                             .graphicsLayer {
                                 scaleX = victimScaleX
@@ -180,13 +178,13 @@ fun CaptureTheatreOverlay(
                             },
                     )
 
-                    // Attacker piece (animates trunk/scepter/shield/staff while charging)
-                    ChessPieceArt(
+                    // Attacker character (animates trunk/scepter/shield/staff while charging)
+                    CaptureCharacterArt(
                         piece = event.attacker,
                         pose = CharacterPose.ATTACK,
                         animPhase = sin((t * 2f).coerceIn(0f, 1f) * PI).toFloat(),
                         modifier = Modifier
-                            .size(96.dp)
+                            .size(100.dp)
                             .offset { IntOffset(attackerX.roundToInt(), attackerY.roundToInt()) }
                             .scale(if (t in 0.35f..0.55f) 1.14f else 1.0f),
                     )
