@@ -5,7 +5,7 @@
 > **Target Platform:** Native Android (Kotlin + Jetpack Compose) — Google Play Store
 > **Target Audience:** Ages 5+ (Pre-readers & Beginners) through Casual Families & Adults
 > **Content Rating:** U/A (ESRB E / PEGI 3 — Zero gore, playful slapstick cartoon visuals)
-> **Business Model:** Freemium (100% Offline-first, Zero Ads, Zero Tracking, One-time IAP behind Parental Gate)
+> **Business Model:** Freemium (100% Offline-first, Zero Ads, Zero Tracking, One-time Lifetime Unlock behind Parental Gate + Google Play Pass post-launch)
 
 ---
 
@@ -15,7 +15,7 @@
 
 1. **Designed for Ages 5+ First ("Zero-Reading-Required" UX)**
    - Tap-to-select & tap-to-move as the primary interaction (drag-and-drop supported optionally, since dragging across an 8×8 grid is error-prone for small fingers).
-   - Friendly spoken voiceover hints (via Android `TextToSpeech` + pre-bundled gentle audio cues) paired with clear iconography.
+   - Friendly spoken voiceover hints (via Android `TextToSpeech` as an enhancement, always paired with bundled SFX chimes and visual highlights so the UX never depends on device TTS availability).
    - Progressive learning starting on **4×4 and 5×5 mini-boards** before graduating to the full 8×8 board.
 2. **Visual Safety Coach ("Training Wheels")**
    - Colorblind-safe square indicators combining **color + shape**:
@@ -47,33 +47,32 @@
 - **Language:** Kotlin (100% Kotlin codebase for core logic & UI)
 - **UI Framework:** Jetpack Compose + Material 3 + Compose Animation (`Animatable`, `spring`, `Canvas`)
 - **Vector & Character Animations:** Lottie (`lottie-compose`) + custom Compose `Canvas` particle/physics layers (dust clouds, spinning stars, impact rings, bounce physics)
-- **Audio:** Android `SoundPool` (low-latency SFX: wooden clack, elephant trumpet, horse neigh, boing, chime) + `TextToSpeech` (kid-friendly spoken guidance)
-- **Local Persistence:** Jetpack DataStore (Preferences/Proto for settings, unlocked worlds, star counts, custom bot presets) + Room (saved games / PGN history / puzzle progress)
-- **Billing:** Google Play Billing Library (v7+) for the single one-time IAP (*Kingdom Pass*)
+- **Audio:** Android `SoundPool` (low-latency SFX: wooden clack, elephant trumpet, horse neigh, boing, chime) + `TextToSpeech` (optional spoken guidance with graceful fallback)
+- **Local Persistence:** Jetpack DataStore (settings, unlocked worlds, star counts, custom bot presets) + Room (saved games, PGN history, puzzle progress, designed with a `profileId` column to support future multi-kid/classroom profiles)
+- **Billing:** **Google Play Billing Library 9.x** (with `PendingPurchasesParams` enabled for one-time products and 3-day acknowledgement handling)
 - **Min / Compile / Target SDK:**
-  - `minSdk = 26` (Android 8.0 — covers >96% active Play Store devices, modern adaptive icons & notification channels)
-  - `compileSdk = 36` / `targetSdk = 35` or `36` (matching Play Store annual target API requirements; local SDK has `android-34` and `android-36` installed)
+  - `minSdk = 26` (Android 8.0)
+  - `compileSdk = 36` / `targetSdk = 36` (Android 16 — meets current Play Store target API requirements; verify 16 KB page-size alignment for any transitive `.so` libraries)
 - **Primary Physical Test Device:** Samsung Galaxy S25 Ultra (`RZCY21Z1LRK`) via ADB + Android Emulator for tablet/small-screen verification.
 
-### 2.2 Modular Package Architecture
-Organizing into clean Gradle modules (or well-isolated packages under `app` initially, modularizing as it grows) ensures pure unit testing of chess rules and AI without Android framework dependencies:
+### 2.2 Streamlined 3-Module Gradle Architecture
+Starting with **3 focused Gradle modules** keeps Gradle syncs fast while maintaining strict separation between pure-Kotlin game logic and Android UI:
 
 ```text
 chess-cub/
-├── app/                         # Application entry, DI, Navigation, Billing (com.chesscub.app)
 ├── core/
-│   ├── chess/                   # Pure Kotlin: variable-size board (4x4..8x8), legal moves, FEN, PGN, attack maps
-│   ├── ai/                      # Pure Kotlin: Configurable Alpha-Beta + Quiescence + Persona Mistake Injector
-│   ├── curriculum/              # Worlds 1-6 definitions, puzzle validator, star grading
-│   ├── audio/                   # SoundPool SFX manager + kid-friendly TTS narrator
-│   └── data/                    # DataStore settings, Room DB, Kingdom Pass entitlement cache
-├── feature/
-│   ├── home/                    # Storybook Kingdom Map & Mode Selector
-│   ├── board/                   # Interactive Compose Board, Drag/Tap input, Visual Safety Coach overlays
-│   ├── animations/              # Capture Theatre engine, 6x6 matchup matrix, particle/sprite/Lottie controller
-│   ├── academy/                 # Guided quests, mini-board tutorials, "Cubby" the Lion Cub coach dialogues
-│   ├── bots/                    # Bot Persona carousel & Custom Opponent Lab sliders + handicaps
-│   └── settings/                # Animation toggles, Sound/Voice toggles, Parental Gate & Kingdom Pass store
+│   ├── engine/                  # Pure JVM Kotlin (no Android deps): StandardChessEngine, AI, QuestSession, Perft tests
+│   └── data/                    # Android library: DataStore, Room DB, Billing 9.x entitlement manager
+├── app/                         # Application entry, DI, Navigation, Compose UI organized by feature packages:
+│   └── src/main/java/com/chesscub/app/
+│       ├── audio/               # SoundPool SFX manager + TTS narrator with fallback
+│       └── feature/
+│           ├── home/            # Storybook Kingdom Map & Mode Selector
+│           ├── board/           # Interactive Compose Board, Drag/Tap input, Visual Safety Coach overlays
+│           ├── animations/      # Interruptible Capture Theatre engine, 6x6 matchup matrix, Lottie/Canvas FX
+│           ├── academy/         # Guided quests, mini-board tutorials, "Cubby" the Lion Cub coach dialogues
+│           ├── bots/            # Bot Persona carousel & Custom Opponent Lab sliders + handicaps
+│           └── settings/        # Animation/Sound toggles, Parental Gate & Kingdom Pass store
 └── docs/
     └── PLAN.md
 ```
@@ -82,81 +81,80 @@ chess-cub/
 
 ## 3. Core Subsystem Design
 
-### 3.1 Pure-Kotlin Chess Engine (`core/chess`)
-Must support **both standard 8×8 chess and mini-boards (4×4, 5×5, 6×6)** for Cub Academy lessons!
-- **Board Representation:** Parameterized `BoardDimensions(rows, cols)` backed by a compact `IntArray` (mailbox representation with piece encoding: empty, color, piece type, hasMoved flag).
-- **Full Standard Rules:**
-  - En passant target tracking, castling rights (kingside/queenside), pawn promotion (kid-friendly big visual picker defaulting/highlighting Queen).
-  - Check, double check, pinned piece detection, checkmate, stalemate, threefold repetition, 50-move rule, insufficient material.
-  - **Custom Quest Rules:** Support "Kingless mini-boards" (e.g., *Rook collects 3 stars in 4 moves*), obstacle tiles (fences/mud for Knight jumping lessons), and piece-move counters.
-- **Safety Coach Analyzer:**
-  - `computeAttackMap(board, byColor)` → returns which squares are attacked and by which piece(s).
-  - `classifyMoveSafety(board, move)` → tags each legal move as `SAFE`, `RISKY_UNDEFENDED` (moving into attack without defender), `CAPTURE_FREE` (winning material), `CAPTURE_TRADE`, or `CHECK_MATE`.
-  - Generates kid-friendly explanation tokens (e.g., `ThreatenedBy(Knight)` → *"Watch out! The enemy Horse can jump here!"*).
-- **Verification:** Standard **Perft** test suite (depths 1–5 from initial & Kiwipete positions) to guarantee 100% bug-free legal move generation.
+### 3.1 Pure-Kotlin Chess Engine & Quest Wrapper (`:core:engine`)
+- **`StandardChessEngine` (Strict FIDE & Geometry Core):**
+  - Parameterized `BoardDimensions(rows, cols)` (4×4 to 8×8) backed by a compact `IntArray` mailbox representation.
+  - Full standard rules: en passant, castling, pawn promotion (supporting multiple Queens cleanly in both FEN and evaluation), check, double check, pins, checkmate, stalemate, threefold repetition, 50-move rule, insufficient material.
+  - **Safety Coach Analyzer:** `computeAttackMap(board, byColor)` and `classifyMoveSafety(board, move)` returning `SAFE`, `RISKY_UNDEFENDED`, `CAPTURE_FREE`, `CAPTURE_TRADE`, or `CHECK_MATE` with kid-friendly explanation tokens.
+- **`QuestSession` (Curriculum Wrapper):**
+  - Sits *above* `StandardChessEngine` so custom quest rules never pollute standard chess legality.
+  - Adds kingless mini-board support, blocked-tile masks (fences/mud for Knight jumping), move limits, and custom win conditions (`CollectAllStars`, `ReachSquare`, `SurviveNTurns`).
+- **Verification:** Standard **Perft** test suite (initial position depths 1–5; Kiwipete position depths 1–4; en passant & promotion edge-case FENs) must pass 100%.
 
-### 3.2 Customizable AI Engine (`core/ai`)
-To deliver bots that feel genuinely fun for a 5-year-old (not robotic) *and* challenging up to ~1800+ ELO:
+### 3.2 Customizable AI Engine (`:core:engine`)
 - **Search Core:**
-  - Iterative deepening Negamax with Alpha-Beta pruning, MVV-LVA move ordering, killer heuristics, Zobrist hashing transposition table, and Quiescence search for captures.
-  - Runs asynchronously on `Dispatchers.Default` with configurable time/node budget (typically 150ms–600ms + artificial "thinking" delay so kids see the bot's turn naturally).
+  - Iterative deepening Negamax with Alpha-Beta pruning, MVV-LVA move ordering, killer heuristics, Zobrist hashing transposition table, and Quiescence search.
+  - Piece-square tables and material evaluation must handle arbitrary Piece Handicaps (e.g., 0 Queens or 2+ Queens per side).
+  - Runs asynchronously on `Dispatchers.Default` with configurable time budget (150ms–600ms + gentle artificial "thinking" delay).
 - **Human-Like Mistake & Personality Layer:**
-  - Rather than just reducing search depth to 1 (which still never misses hanging pieces!), the AI scores top *N* legal moves and applies a **Persona Policy**:
-    - **Blunder / Oversight Chance:** Probability of ignoring an attacker on a square (simulating a beginner forgetting to look at the Bishop across the board!).
-    - **Softmax Temperature:** Controls how likely the bot picks the 2nd, 3rd, or random legal move instead of the engine-best move.
-    - **Aggression Bias:** Multiplies capture/check bonuses positively (Aggressive) or negatively (Cozy/Defensive).
-    - **Checkmate Mercy (Optional Kid Mode):** Lowest bots won't ruthlessly hunt a 5-year-old with obscure mates-in-3 if a gentler move exists, or can trigger a gentle "Are you sure?" nudge via **Cubby** the Coach.
+  - **Blunder / Oversight Chance:** Probability of ignoring an attacker on a square.
+  - **Softmax Temperature:** Controls selection among top *N* legal moves.
+  - **Aggression Bias:** Adjusts capture/check weights positively (Aggressive) or negatively (Cozy/Defensive).
+  - **Mercy Filter (*Sleepy Turtle*):** If a young player hangs their Queen, *Sleepy Turtle* has a 70% chance of "not noticing" and playing a harmless developing move while *Cubby* the Coach whispers a gentle heads-up.
 - **Bot Roster:**
-  1. **Sleepy Turtle** (~200 ELO) — Free: Depth 1, high oversight/randomness, loves peaceful moves.
-  2. **Curious Squirrel** (~500 ELO) — Free: Depth 2, grabs shiny pieces, misses 2-move traps.
-  3. **Brave Fox** (~900 ELO) — Free: Depth 3, solid openings & spots basic forks.
+  1. **Sleepy Turtle** (~200 ELO) — *Free*: Depth 1, high oversight/randomness, Mercy Filter ON.
+  2. **Curious Squirrel** (~500 ELO) — *Free*: Depth 2, grabs shiny pieces, misses 2-move traps.
+  3. **Brave Fox** (~900 ELO) — *Kingdom Pass*: Depth 3, solid openings & spots basic forks.
   4. **Clever Badger** (~1350 ELO) — *Kingdom Pass*: Depth 4 + quiescence, defends well.
   5. **Wise Owl** (~1800+ ELO) — *Kingdom Pass*: Full tactical & positional search.
-  6. **Custom Bot Lab** — Free basic sliders (Skill 1–10 + Handicaps); *Kingdom Pass* unlocks full fine-tuning & saved custom bots.
+  6. **Custom Bot Lab** — *Kingdom Pass* (with a free preview against *Sleepy Turtle* handicaps).
 
-### 3.3 Capture Theatre & Animation System (`feature/animations`)
+### 3.3 Interruptible Capture Theatre (`feature/animations`)
 - **Non-Blocking State Machine:**
-  - `IDLE` → `PIECE_SLIDING` (180ms spring) → `CAPTURE_THEATRE` (850ms–1200ms skippable on tap!) → `SETTLED` (captured piece hops into Resting Camp tray).
-  - Tapping anywhere during a capture cutscene skips cleanly to `SETTLED` so fast players never feel stuck.
-- **6×6 Capture Matchup Strategy (U/A Slapstick):**
-  - **Tier 1 Signature Hero Animations (MVP):**
-    1. **Rook (Elephant) vs. Any:** Charges forward with ground shake, trumpets, playfully squashes/flattens victim into a springy cartoon pancake with stars, `POOF!` dust cloud.
-    2. **Knight (Horse) vs. Any:** Leaps in a high arc, lands with a cartoon `BOING!`, kicks up grass/dust as victim pops away like a cork.
-    3. **Queen (Empress) vs. Any:** Twirls with golden sparkles, taps victim gently with royal scepter, turning them into harmless confetti/butterflies as they teleport to the Resting Camp.
-    4. **Bishop (Camel/Wizard) vs. Any:** Slides smoothly, casts a colorful bubble/magic whirl that floats the captured piece off-board.
-    5. **Pawn (Soldier) vs. Any:** Cheerful shield-bump (`BONK!`) that bounces the opponent piece cleanly off the square.
-    6. **King (Lion) vs. Any:** Friendly royal roar / gentle paw-boop.
-  - **Asset Pipeline:** Vector/Lottie JSON animations or layered sprite + Compose `Canvas` effects so APK size stays small (<35 MB) and scales crisply on S25 Ultra QHD+ displays and tablets alike.
+  - `IDLE` → `PIECE_SLIDING` (180ms spring) → `CAPTURE_THEATRE` (850ms–1200ms) → `SETTLED` (captured piece hops into Resting Camp tray).
+  - Driven by a single coroutine `Job` with a `skipRequested` signal: tapping anywhere immediately cancels the Lottie/Canvas job, stops the active `SoundPool` stream ID, and snaps the board & tray cleanly to `SETTLED`.
+- **Tier 1 Signature Hero Animations (MVP):**
+  1. **Rook (Elephant):** Charges with ground shake, trumpets, squashes victim into a cartoon pancake with spinning stars & `POOF!` dust cloud.
+  2. **Knight (Horse):** High-arc leap, `BOING!` landing, pops victim away like a cork.
+  3. **Queen (Empress):** Golden sparkle twirl, gentle scepter tap turning victim into confetti/butterflies.
+  4. **Bishop (Camel/Wizard):** Smooth slide, colorful bubble/magic whirl floats victim off-board.
+  5. **Pawn (Soldier):** Cheerful shield-bump (`BONK!`).
+  6. **King (Lion):** Friendly royal roar / gentle paw-boop.
 
-### 3.4 "Cub Academy" Curriculum (`core/curriculum`)
+### 3.4 "Cub Academy" Curriculum (`:core:engine` + `feature/academy`)
 6 progressive worlds, 6–8 bite-sized levels each (~40 handcrafted interactive levels):
-1. **World 1 — The Tiny Soldiers (Pawns):** Moving 1 or 2 steps on 4×4 boards, diagonal captures, reaching the castle wall to promote!
-2. **World 2 — The Friendly Elephants (Rooks):** Straight-line dashes, collecting stars, avoiding danger squares (*Visual Safety Coach intro*).
-3. **World 3 — The Garden Sliders (Bishops):** Diagonal paths, light-square vs. dark-square helpers.
-4. **World 4 — The Jumping Horses (Knights):** "Two steps + one turn!", hopping over wooden fences on 5×5 boards.
-5. **World 5 — The Royal Family (Queen & King):** Queen's mega-moves, keeping the King safe, escaping "Check!", first Checkmates on 6×6 boards.
-6. **World 6 — Secret Moves & Full Kingdom:** Castling ("King & Elephant's Cozy Swap"), En Passant ("Sneaky Side-Step"), and graduating to 8×8 Chess!
+1. **World 1 — The Tiny Soldiers (Pawns)** *(Free)*: 1–2 step moves on 4×4 boards, diagonal captures, promotion.
+2. **World 2 — The Friendly Elephants (Rooks)** *(Free)*: Straight-line dashes, star collection, Visual Safety Coach intro.
+3. **World 3 — The Garden Sliders (Bishops)** *(Kingdom Pass)*: Diagonal paths, light vs. dark squares.
+4. **World 4 — The Jumping Horses (Knights)** *(Kingdom Pass)*: "Two steps + one turn!", hopping over fences on 5×5 boards.
+5. **World 5 — The Royal Family (Queen & King)** *(Kingdom Pass)*: Queen's moves, escaping Check, first Checkmates on 6×6 boards.
+6. **World 6 — Secret Moves & Full Kingdom** *(Kingdom Pass)*: Castling, En Passant, graduating to 8×8 Chess.
 
 ---
 
-## 4. Kid-Safe UX, Play Store & Families Policy Compliance
+## 4. Monetization Strategy & Families Policy Compliance
 
-Targeting 5-year-olds on Google Play triggers **Google Play's Families Policy** & **COPPA/GDPR-K** requirements. Designing for this from Day 1 prevents Play Store rejections:
+### 4.1 Ethical Monetization Model (Zero Ads, Zero Subscriptions)
+- **Free Forever Tier:**
+  - Cub Academy **Worlds 1 & 2** (Pawns & Elephants/Rooks)
+  - Full 8×8 Play vs. **Sleepy Turtle** & **Curious Squirrel**
+  - **2-Player Pass-and-Play** with Visual Safety Coach
+  - 1 Storybook Kingdom Theme + Core Capture Animations
+- **Kingdom Pass (One-Time Lifetime Unlock — Behind Parental Gate):**
+  - **Pricing:** ₹249 (India PPP) / $4.99–$6.99 (US/EU/Global) — *"Pay once, play forever. No ads, no subscriptions."*
+  - **Unlocks:** Cub Academy **Worlds 3–6**, all **5 Animal Bots**, **Custom Bot Lab** (sliders, handicaps, saved bots), and all Kingdom Board/Piece Themes & Bonus Animations.
+- **Post-Launch Growth Levers (v1.2+):**
+  - **Google Play Pass:** Apply for inclusion post-launch (high-leverage organic discovery among parents; zero-ads architecture already qualifies).
+  - **Optional Cosmetic/Animation Packs:** *Dino Kingdom*, *Space Cadets*, *Royal Chaturanga Classics*.
+  - **Classroom / Family Profiles:** Multi-profile local progress tracking on shared tablets.
 
-1. **Zero Ads & Zero Third-Party Analytics SDKs:** Do not include AdMob, Firebase Analytics, Crashlytics (unless strictly configured without child-identifying data, or avoid altogether), or any third-party tracking SDKs.
-2. **Parental Gate:** Required before *any* Google Play Billing IAP flow, external web link (Privacy Policy / Support), or Store screen:
-   - Randomized kid-proof prompt (e.g., *"Parents only: What is 7 × 4?"* or *"Hold for 3 seconds while entering the numbers 4 - 9 - 2"*).
-3. **Freemium Boundaries (Fair & Non-Predatory):**
-   - **Free Forever:** All 6 educational worlds (so every 5-year-old can learn full chess), 8×8 Play vs. 3 starter bots, Pass-and-Play, and core capture animations.
-   - **Kingdom Pass (One-Time IAP):** Unlocks extra Kingdom Board/Piece Themes, Bonus Capture Animation Packs, Advanced Bots (*Clever Badger*, *Wise Owl*), and unlimited saved Custom Bots.
-   - Zero loot boxes, zero timers/energy bars, zero manipulative prompts.
-4. **Data Safety & Privacy Policy:**
-   - 100% local storage (no user accounts, no cloud PII, no microphone/camera permissions).
-   - Host a clean static Privacy Policy page (e.g., GitHub Pages) declaring zero personal data collection.
-5. **Release Engineering:**
-   - Android App Bundle (`.aab`) with R8 minification + resource shrinking.
-   - Play App Signing enabled; upload keystore kept strictly outside Git.
-   - Store assets: Phone & 7"/10" Tablet screenshots, Feature Graphic (1024×500), short 30s gameplay video showcasing the Visual Safety Coach & Elephant Rook capture animation.
+### 4.2 Google Play Families Policy & Compliance Checklist
+1. **Zero Ads & Zero Tracking SDKs:** No AdMob, no Firebase Analytics, no third-party tracking. Explicitly strip `com.google.android.gms.permission.AD_ID` in `AndroidManifest.xml` using `tools:node="remove"`.
+2. **Parental Gate:** Randomized adult prompt (e.g., *"Parents only: What is 7 × 4?"*) required before any Google Play Billing flow, Store screen, or external link.
+3. **Privacy & Data Safety:** 100% local storage, zero PII, no microphone/camera permissions. Host a static Privacy Policy page (GitHub Pages).
+4. **Play Console Admin & Release Engineering:**
+   - Complete **trader / non-trader declaration** in Play Console.
+   - Signed `.aab` with R8 minification, resource shrinking, Play App Signing, and verified 16 KB page-size alignment.
 
 ---
 
@@ -164,18 +162,18 @@ Targeting 5-year-olds on Google Play triggers **Google Play's Families Policy** 
 
 | Phase | Milestone | Key Deliverables | Verification Gate |
 | :--- | :--- | :--- | :--- |
-| **Phase 0** | **Repo & Project Bootstrap** | Local Git repo (`chess-cub`), Android Compose project (`com.chesscub.app`) via `android create empty-activity`, Gradle module structure, verify build & launch on **Samsung S25 Ultra**. | `./gradlew assembleDebug` + app launches on `RZCY21Z1LRK`. |
-| **Phase 1** | **Pure Chess Engine & Safety Coach Core** | `core/chess`: 4×4–8×8 board, legal move gen, FEN, special moves, `computeAttackMap`, `classifyMoveSafety`. | 100% pass on JUnit Perft & rule edge-case tests. |
-| **Phase 2** | **Interactive Board & Kid-First UX** | `feature/board`: Responsive board, Tap-Tap + Drag-and-Drop, color+shape Safety Coach overlays, Undo/Hint, `SoundPool` + `TextToSpeech`. | Playable 2-player Pass-and-Play on S25 Ultra; `android layout` & `android screen` checks. |
-| **Phase 3** | **Customizable AI & Bot Lab** | `core/ai` + `feature/bots`: Negamax/Alpha-Beta engine, 5 Animal Personas, Custom Opponent Lab sliders, Piece Handicaps. | Automated AI benchmark (<500ms at depth 4) + tactical sanity tests. |
-| **Phase 4** | **Capture Theatre & Storybook Art** | Custom cartoon SVG/Vector/Lottie pieces, **Elephant Trample** & 6 piece-type capture animations, Resting Camp tray, animation mode toggles. | Smooth 60fps animation verification on S25 Ultra + toggle tests. |
-| **Phase 5** | **Cub Academy Curriculum** | `core/curriculum` + `feature/academy`: 6 Worlds (~40 mini-board & full-board lessons), Cubby the Lion Cub mascot tips, star persistence (Room/DataStore). | Full playthrough verification of Worlds 1–6 & persistence across restarts. |
-| **Phase 6** | **Billing, Families Compliance & Play Store** | Parental Gate, Google Play Billing (Kingdom Pass), tablet/foldable layouts, Accessibility/TalkBack pass, signed `.aab`, Store listing & internal test track. | Play Billing test track validation + Google Play Pre-launch report clean. |
+| **Phase 0** | **Repo & 3-Module Bootstrap** | Git repo (`chess-cub`), Kotlin + Compose project (`com.chesscub.app`), `compileSdk/targetSdk = 36`, `:core:engine`, `:core:data`, `:app`, strip `AD_ID`. | `./gradlew assembleDebug` + app launches on S25 Ultra (`RZCY21Z1LRK`). |
+| **Phase 1** | **Pure Chess Engine & Quest Core** | `StandardChessEngine` (4×4–8×8, FIDE rules, Safety Coach) + `QuestSession` wrapper. | 100% pass on Perft (initial d1–5, Kiwipete d1–4) + handicap & quest unit tests. |
+| **Phase 2** | **Interactive Board & Kid-First UX** | Responsive Compose board, Tap-Tap + Drag, color+shape Safety Coach overlays, Undo/Hint, `SoundPool` + TTS fallback. | Playable 2-player Pass-and-Play on S25 Ultra; layout checks across phone & tablet. |
+| **Phase 3** | **Customizable AI & Bot Lab** | Negamax/Alpha-Beta engine, 5 Personas (incl. *Sleepy Turtle* Mercy Filter), Custom Bot Lab sliders & handicaps. | Depth-4 move <500ms; tactical sanity tests pass on *Wise Owl* & intentional oversight verified on *Sleepy Turtle*. |
+| **Phase 4** | **Capture Theatre & Storybook Art** | Cartoon vector/Lottie pieces, **Elephant Trample** & 6 piece-type animations, interruptible audio/animation job, Resting Camp tray, toggles. | Smooth 60fps on S25 Ultra + tap-to-skip cleanly cancels visuals & SFX. |
+| **Phase 5** | **Cub Academy Curriculum** | 6 Worlds (~40 levels), Cubby mascot tips, Room/DataStore persistence (`profileId`-ready). | Full playthrough of Worlds 1–6 & persistence verified across app restarts. |
+| **Phase 6** | **Billing 9.x, Compliance & Launch** | Parental Gate, Google Play Billing 9.x (*Kingdom Pass*), tablet/foldable polish, TalkBack pass, signed `.aab`, Play Console internal test track. | Play Billing test track purchase/restore verified + Pre-launch report clean. |
 
 ---
 
 ## 6. Immediate Next Steps (Phase 0)
 
 1. Authorize USB Debugging on the connected **Samsung Galaxy S25 Ultra** (`RZCY21Z1LRK`).
-2. Scaffold the Kotlin + Jetpack Compose project inside `chess-cub` (`--name="Chess Cub: Animated Board" --application-id=com.chesscub.app`).
-3. Configure Gradle packages (`core:chess`, `core:ai`, `feature:board`, etc.) and run our first build & deploy onto the S25 Ultra.
+2. Scaffold the 3-module Kotlin + Jetpack Compose project (`com.chesscub.app`, `compileSdk = 36`, `targetSdk = 36`).
+3. Run the first build and verify launch on the S25 Ultra.
