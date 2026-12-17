@@ -1,0 +1,32 @@
+# Gradle / Android
+.gradle/
+build/
+*/build/
+local.properties
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+
+# Signing keys & Play Store secrets (NEVER commit!)
+*.jks
+*.keystore
+keystore.properties
+play-service-account.json
+
+# IDE / Editors
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Generated / Temporary
+captures/
+.cxx/
+.externalNativeBuild/
