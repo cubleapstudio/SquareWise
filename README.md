@@ -1,4 +1,4 @@
-# Chess Sprout 🌱♟️
+# Chess Cub: Animated Board 🦁♟️
 
 A playful, U/A-rated, kid-friendly Android chess game built to teach beginners as young as 5 years old—combining progressive mini-board adventures, a Visual Safety Coach, customizable AI personas, and charming slapstick capture animations (like an armored Elephant Rook playfully trampling a Soldier Pawn!).
 

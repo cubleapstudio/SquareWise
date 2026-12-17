@@ -1,6 +1,7 @@
-# Chess Sprout — Master Development Plan
+# Chess Cub: Animated Board — Master Development Plan
 
-> **Working Title:** Chess Sprout (`chess-sprout`)
+> **Play Store Title:** `Chess Cub: Animated Board` (25/30 chars — fits Google Play's 30-char title limit)
+> **Repository / Project ID:** `chess-cub` / `com.chesscub.app`
 > **Target Platform:** Native Android (Kotlin + Jetpack Compose) — Google Play Store
 > **Target Audience:** Ages 5+ (Pre-readers & Beginners) through Casual Families & Adults
 > **Content Rating:** U/A (ESRB E / PEGI 3 — Zero gore, playful slapstick cartoon visuals)
@@ -10,7 +11,7 @@
 
 ## 1. Product Vision & Unique Selling Propositions (USPs)
 
-Chess Sprout turns learning chess into an inviting, storybook adventure where a 5-year-old can understand the board without needing to read fluently, while older kids and adults enjoy customizable AI opponents and optional slapstick capture animations.
+**Chess Cub: Animated Board** turns learning chess into an inviting, storybook adventure where a 5-year-old can understand the board without needing to read fluently, while older kids and adults enjoy customizable AI opponents and optional slapstick capture animations.
 
 1. **Designed for Ages 5+ First ("Zero-Reading-Required" UX)**
    - Tap-to-select & tap-to-move as the primary interaction (drag-and-drop supported optionally, since dragging across an 8×8 grid is error-prone for small fingers).
@@ -58,8 +59,8 @@ Chess Sprout turns learning chess into an inviting, storybook adventure where a 
 Organizing into clean Gradle modules (or well-isolated packages under `app` initially, modularizing as it grows) ensures pure unit testing of chess rules and AI without Android framework dependencies:
 
 ```text
-chess-sprout/
-├── app/                         # Application entry, DI (Hilt/manual), Navigation, Billing
+chess-cub/
+├── app/                         # Application entry, DI, Navigation, Billing (com.chesscub.app)
 ├── core/
 │   ├── chess/                   # Pure Kotlin: variable-size board (4x4..8x8), legal moves, FEN, PGN, attack maps
 │   ├── ai/                      # Pure Kotlin: Configurable Alpha-Beta + Quiescence + Persona Mistake Injector
@@ -70,7 +71,7 @@ chess-sprout/
 │   ├── home/                    # Storybook Kingdom Map & Mode Selector
 │   ├── board/                   # Interactive Compose Board, Drag/Tap input, Visual Safety Coach overlays
 │   ├── animations/              # Capture Theatre engine, 6x6 matchup matrix, particle/sprite/Lottie controller
-│   ├── academy/                 # Guided quests, mini-board tutorials, "Sprout the Owl" mascot dialogues
+│   ├── academy/                 # Guided quests, mini-board tutorials, "Cubby" the Lion Cub coach dialogues
 │   ├── bots/                    # Bot Persona carousel & Custom Opponent Lab sliders + handicaps
 │   └── settings/                # Animation toggles, Sound/Voice toggles, Parental Gate & Kingdom Pass store
 └── docs/
@@ -82,7 +83,7 @@ chess-sprout/
 ## 3. Core Subsystem Design
 
 ### 3.1 Pure-Kotlin Chess Engine (`core/chess`)
-Must support **both standard 8×8 chess and mini-boards (4×4, 5×5, 6×6)** for Sprout Academy lessons!
+Must support **both standard 8×8 chess and mini-boards (4×4, 5×5, 6×6)** for Cub Academy lessons!
 - **Board Representation:** Parameterized `BoardDimensions(rows, cols)` backed by a compact `IntArray` (mailbox representation with piece encoding: empty, color, piece type, hasMoved flag).
 - **Full Standard Rules:**
   - En passant target tracking, castling rights (kingside/queenside), pawn promotion (kid-friendly big visual picker defaulting/highlighting Queen).
@@ -104,7 +105,7 @@ To deliver bots that feel genuinely fun for a 5-year-old (not robotic) *and* cha
     - **Blunder / Oversight Chance:** Probability of ignoring an attacker on a square (simulating a beginner forgetting to look at the Bishop across the board!).
     - **Softmax Temperature:** Controls how likely the bot picks the 2nd, 3rd, or random legal move instead of the engine-best move.
     - **Aggression Bias:** Multiplies capture/check bonuses positively (Aggressive) or negatively (Cozy/Defensive).
-    - **Checkmate Mercy (Optional Kid Mode):** Lowest bots won't ruthlessly hunt a 5-year-old with obscure mates-in-3 if a gentler move exists, or can give a gentle "Are you sure?" nudge via Sprout the Owl.
+    - **Checkmate Mercy (Optional Kid Mode):** Lowest bots won't ruthlessly hunt a 5-year-old with obscure mates-in-3 if a gentler move exists, or can trigger a gentle "Are you sure?" nudge via **Cubby** the Coach.
 - **Bot Roster:**
   1. **Sleepy Turtle** (~200 ELO) — Free: Depth 1, high oversight/randomness, loves peaceful moves.
   2. **Curious Squirrel** (~500 ELO) — Free: Depth 2, grabs shiny pieces, misses 2-move traps.
@@ -127,7 +128,7 @@ To deliver bots that feel genuinely fun for a 5-year-old (not robotic) *and* cha
     6. **King (Lion) vs. Any:** Friendly royal roar / gentle paw-boop.
   - **Asset Pipeline:** Vector/Lottie JSON animations or layered sprite + Compose `Canvas` effects so APK size stays small (<35 MB) and scales crisply on S25 Ultra QHD+ displays and tablets alike.
 
-### 3.4 "Sprout Academy" Curriculum (`core/curriculum`)
+### 3.4 "Cub Academy" Curriculum (`core/curriculum`)
 6 progressive worlds, 6–8 bite-sized levels each (~40 handcrafted interactive levels):
 1. **World 1 — The Tiny Soldiers (Pawns):** Moving 1 or 2 steps on 4×4 boards, diagonal captures, reaching the castle wall to promote!
 2. **World 2 — The Friendly Elephants (Rooks):** Straight-line dashes, collecting stars, avoiding danger squares (*Visual Safety Coach intro*).
@@ -146,7 +147,8 @@ Targeting 5-year-olds on Google Play triggers **Google Play's Families Policy** 
 2. **Parental Gate:** Required before *any* Google Play Billing IAP flow, external web link (Privacy Policy / Support), or Store screen:
    - Randomized kid-proof prompt (e.g., *"Parents only: What is 7 × 4?"* or *"Hold for 3 seconds while entering the numbers 4 - 9 - 2"*).
 3. **Freemium Boundaries (Fair & Non-Predatory):**
-   - **Free Forever:** All 6 core learning worlds (or Worlds 1–3 completely free + daily free unlock / core 8×8 Play vs. 3 bots + Pass-and-Play + core Rook/Knight/Pawn capture animations). *Recommendation: Keep **all** educational worlds free so every 5-year-old can learn full chess; monetize cosmetic Kingdom Themes, Bonus Capture Animation Packs, and Advanced Bots via one-time "Kingdom Pass".*
+   - **Free Forever:** All 6 educational worlds (so every 5-year-old can learn full chess), 8×8 Play vs. 3 starter bots, Pass-and-Play, and core capture animations.
+   - **Kingdom Pass (One-Time IAP):** Unlocks extra Kingdom Board/Piece Themes, Bonus Capture Animation Packs, Advanced Bots (*Clever Badger*, *Wise Owl*), and unlimited saved Custom Bots.
    - Zero loot boxes, zero timers/energy bars, zero manipulative prompts.
 4. **Data Safety & Privacy Policy:**
    - 100% local storage (no user accounts, no cloud PII, no microphone/camera permissions).
@@ -162,12 +164,12 @@ Targeting 5-year-olds on Google Play triggers **Google Play's Families Policy** 
 
 | Phase | Milestone | Key Deliverables | Verification Gate |
 | :--- | :--- | :--- | :--- |
-| **Phase 0** | **Repo & Project Bootstrap** | Local Git repo (`chess-sprout`), Android Compose project via `android create empty-activity`, Gradle module structure, verify build & launch on **Samsung S25 Ultra**. | `./gradlew assembleDebug` + app launches on `RZCY21Z1LRK`. |
+| **Phase 0** | **Repo & Project Bootstrap** | Local Git repo (`chess-cub`), Android Compose project (`com.chesscub.app`) via `android create empty-activity`, Gradle module structure, verify build & launch on **Samsung S25 Ultra**. | `./gradlew assembleDebug` + app launches on `RZCY21Z1LRK`. |
 | **Phase 1** | **Pure Chess Engine & Safety Coach Core** | `core/chess`: 4×4–8×8 board, legal move gen, FEN, special moves, `computeAttackMap`, `classifyMoveSafety`. | 100% pass on JUnit Perft & rule edge-case tests. |
 | **Phase 2** | **Interactive Board & Kid-First UX** | `feature/board`: Responsive board, Tap-Tap + Drag-and-Drop, color+shape Safety Coach overlays, Undo/Hint, `SoundPool` + `TextToSpeech`. | Playable 2-player Pass-and-Play on S25 Ultra; `android layout` & `android screen` checks. |
 | **Phase 3** | **Customizable AI & Bot Lab** | `core/ai` + `feature/bots`: Negamax/Alpha-Beta engine, 5 Animal Personas, Custom Opponent Lab sliders, Piece Handicaps. | Automated AI benchmark (<500ms at depth 4) + tactical sanity tests. |
 | **Phase 4** | **Capture Theatre & Storybook Art** | Custom cartoon SVG/Vector/Lottie pieces, **Elephant Trample** & 6 piece-type capture animations, Resting Camp tray, animation mode toggles. | Smooth 60fps animation verification on S25 Ultra + toggle tests. |
-| **Phase 5** | **Sprout Academy Curriculum** | `core/curriculum` + `feature/academy`: 6 Worlds (~40 mini-board & full-board lessons), Sprout the Owl mascot tips, star persistence (Room/DataStore). | Full playthrough verification of Worlds 1–6 & persistence across restarts. |
+| **Phase 5** | **Cub Academy Curriculum** | `core/curriculum` + `feature/academy`: 6 Worlds (~40 mini-board & full-board lessons), Cubby the Lion Cub mascot tips, star persistence (Room/DataStore). | Full playthrough verification of Worlds 1–6 & persistence across restarts. |
 | **Phase 6** | **Billing, Families Compliance & Play Store** | Parental Gate, Google Play Billing (Kingdom Pass), tablet/foldable layouts, Accessibility/TalkBack pass, signed `.aab`, Store listing & internal test track. | Play Billing test track validation + Google Play Pre-launch report clean. |
 
 ---
@@ -175,5 +177,5 @@ Targeting 5-year-olds on Google Play triggers **Google Play's Families Policy** 
 ## 6. Immediate Next Steps (Phase 0)
 
 1. Authorize USB Debugging on the connected **Samsung Galaxy S25 Ultra** (`RZCY21Z1LRK`).
-2. Scaffold the Kotlin + Jetpack Compose project inside `chess-sprout` using `android create empty-activity`.
+2. Scaffold the Kotlin + Jetpack Compose project inside `chess-cub` (`--name="Chess Cub: Animated Board" --application-id=com.chesscub.app`).
 3. Configure Gradle packages (`core:chess`, `core:ai`, `feature:board`, etc.) and run our first build & deploy onto the S25 Ultra.
