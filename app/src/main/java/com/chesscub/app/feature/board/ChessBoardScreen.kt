@@ -26,12 +26,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -129,81 +133,158 @@ fun ChessBoardScreen(
     onBackClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .safeDrawingPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            TopActionBar(
-                title = state.botName?.let { "Vs. $it" } ?: "Pass & Play",
-                canUndo = state.canUndo,
-                soundEnabled = state.soundEnabled,
-                captureMode = state.captureAnimationMode,
-                onBackClick = onBackClick,
-                onUndo = onUndo,
-                onHint = onHint,
-                onCycleCaptureMode = onCycleCaptureMode,
-                onToggleSound = onToggleSound,
-                onNewGame = onNewGame,
-            )
+    val titleText = state.botName?.let { "Vs. $it" } ?: "Pass & Play"
+    val blackLabel = when {
+        state.botName != null && state.humanColor == PieceColor.WHITE -> state.botName
+        state.botName != null && state.humanColor == PieceColor.BLACK -> "You (Midnight)"
+        else -> "Midnight Team"
+    }
+    val whiteLabel = when {
+        state.botName != null && state.humanColor == PieceColor.BLACK -> state.botName
+        state.botName != null && state.humanColor == PieceColor.WHITE -> "You (Ivory)"
+        else -> "Ivory Team"
+    }
 
-            Spacer(modifier = Modifier.height(6.dp))
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding(),
+    ) {
+        val isLandscape = maxWidth > maxHeight
 
-            val blackLabel = when {
-                state.botName != null && state.humanColor == PieceColor.WHITE -> state.botName
-                state.botName != null && state.humanColor == PieceColor.BLACK -> "You (Midnight)"
-                else -> "Midnight Team"
-            }
-            val whiteLabel = when {
-                state.botName != null && state.humanColor == PieceColor.BLACK -> state.botName
-                state.botName != null && state.humanColor == PieceColor.WHITE -> "You (Ivory)"
-                else -> "Ivory Team"
-            }
-
-            PlayerBanner(
-                label = blackLabel,
-                color = PieceColor.BLACK,
-                isActiveTurn = state.board.sideToMove == PieceColor.BLACK,
-                capturedPieces = state.blackCaptured,
-                trainingWheelsOn = state.blackTrainingWheels,
-                onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.BLACK) },
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            BoxWithConstraints(
+        if (isLandscape) {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val boardSide = min(maxWidth, maxHeight)
-                InteractiveChessBoard(
-                    state = state,
-                    onSquareTapped = onSquareTapped,
-                    onDragMove = onDragMove,
-                    modifier = Modifier.size(boardSide),
+                BoxWithConstraints(
+                    modifier = Modifier.weight(1f).fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val boardSide = min(maxWidth, maxHeight)
+                    InteractiveChessBoard(
+                        state = state,
+                        onSquareTapped = onSquareTapped,
+                        onDragMove = onDragMove,
+                        modifier = Modifier.size(boardSide),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TopActionBar(
+                        title = titleText,
+                        canUndo = state.canUndo,
+                        soundEnabled = state.soundEnabled,
+                        captureMode = state.captureAnimationMode,
+                        onBackClick = onBackClick,
+                        onUndo = onUndo,
+                        onHint = onHint,
+                        onCycleCaptureMode = onCycleCaptureMode,
+                        onToggleSound = onToggleSound,
+                        onNewGame = onNewGame,
+                    )
+                    PlayerBanner(
+                        label = blackLabel,
+                        color = PieceColor.BLACK,
+                        isActiveTurn = state.board.sideToMove == PieceColor.BLACK,
+                        capturedPieces = state.blackCaptured,
+                        trainingWheelsOn = state.blackTrainingWheels,
+                        onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.BLACK) },
+                    )
+                    PlayerBanner(
+                        label = whiteLabel,
+                        color = PieceColor.WHITE,
+                        isActiveTurn = state.board.sideToMove == PieceColor.WHITE,
+                        capturedPieces = state.whiteCaptured,
+                        trainingWheelsOn = state.whiteTrainingWheels,
+                        onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.WHITE) },
+                    )
+                    CubbyCoachCard(
+                        message = state.coachMessage,
+                        canUndo = state.canUndo,
+                        onUndo = onUndo,
+                        onHint = onHint,
+                    )
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                TopActionBar(
+                    title = titleText,
+                    canUndo = state.canUndo,
+                    soundEnabled = state.soundEnabled,
+                    captureMode = state.captureAnimationMode,
+                    onBackClick = onBackClick,
+                    onUndo = onUndo,
+                    onHint = onHint,
+                    onCycleCaptureMode = onCycleCaptureMode,
+                    onToggleSound = onToggleSound,
+                    onNewGame = onNewGame,
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                PlayerBanner(
+                    label = blackLabel,
+                    color = PieceColor.BLACK,
+                    isActiveTurn = state.board.sideToMove == PieceColor.BLACK,
+                    capturedPieces = state.blackCaptured,
+                    trainingWheelsOn = state.blackTrainingWheels,
+                    onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.BLACK) },
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val boardSide = min(maxWidth, maxHeight)
+                    InteractiveChessBoard(
+                        state = state,
+                        onSquareTapped = onSquareTapped,
+                        onDragMove = onDragMove,
+                        modifier = Modifier.size(boardSide),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                PlayerBanner(
+                    label = whiteLabel,
+                    color = PieceColor.WHITE,
+                    isActiveTurn = state.board.sideToMove == PieceColor.WHITE,
+                    capturedPieces = state.whiteCaptured,
+                    trainingWheelsOn = state.whiteTrainingWheels,
+                    onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.WHITE) },
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                CubbyCoachCard(
+                    message = state.coachMessage,
+                    canUndo = state.canUndo,
+                    onUndo = onUndo,
+                    onHint = onHint,
                 )
             }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            PlayerBanner(
-                label = whiteLabel,
-                color = PieceColor.WHITE,
-                isActiveTurn = state.board.sideToMove == PieceColor.WHITE,
-                capturedPieces = state.whiteCaptured,
-                trainingWheelsOn = state.whiteTrainingWheels,
-                onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.WHITE) },
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            CubbyCoachCard(message = state.coachMessage)
         }
 
         val captureEvent = state.activeCaptureEvent
@@ -248,80 +329,68 @@ private fun TopActionBar(
     onToggleSound: () -> Unit,
     onNewGame: () -> Unit,
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
     val fxLabel = when (captureMode) {
-        CaptureAnimationMode.ALWAYS -> "FX: All"
-        CaptureAnimationMode.MAJOR_PIECES_ONLY -> "FX: Major"
-        CaptureAnimationMode.OFF -> "FX: Off"
+        CaptureAnimationMode.ALWAYS -> "Capture FX: All"
+        CaptureAnimationMode.MAJOR_PIECES_ONLY -> "Capture FX: Major"
+        CaptureAnimationMode.OFF -> "Capture FX: Off"
     }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
-            ) {
-                if (onBackClick != null) {
-                    TextButton(
-                        onClick = onBackClick,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    ) {
-                        Text("Home", fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
 
-            TextButton(
-                onClick = onNewGame,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                modifier = Modifier.testTag("btn_new_game"),
-            ) {
-                Text("Reset", fontSize = 12.sp, maxLines = 1)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f),
+        ) {
+            if (onBackClick != null) {
+                TextButton(
+                    onClick = onBackClick,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text("‹ Home", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
             }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Box {
             FilledTonalButton(
-                onClick = onUndo,
-                enabled = canUndo,
+                onClick = { menuExpanded = true },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                modifier = Modifier.weight(1f).testTag("btn_undo"),
+                modifier = Modifier.testTag("btn_board_menu"),
             ) {
-                Text("Undo", fontSize = 12.sp, maxLines = 1)
+                Text("Options ▾", fontSize = 12.sp, maxLines = 1)
             }
-            FilledTonalButton(
-                onClick = onHint,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                modifier = Modifier.weight(1f).testTag("btn_hint"),
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
             ) {
-                Text("Hint", fontSize = 12.sp, maxLines = 1)
-            }
-            FilledTonalButton(
-                onClick = onCycleCaptureMode,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                modifier = Modifier.weight(1.15f).testTag("btn_fx_mode"),
-            ) {
-                Text(fxLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
-            FilledTonalButton(
-                onClick = onToggleSound,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                modifier = Modifier.weight(0.95f),
-            ) {
-                Text(if (soundEnabled) "SFX On" else "Muted", fontSize = 11.sp, maxLines = 1)
+                DropdownMenuItem(
+                    text = { Text(fxLabel) },
+                    onClick = { onCycleCaptureMode() },
+                    modifier = Modifier.testTag("btn_fx_mode"),
+                )
+                DropdownMenuItem(
+                    text = { Text(if (soundEnabled) "Sound: On" else "Sound: Muted") },
+                    onClick = { onToggleSound() },
+                )
+                DropdownMenuItem(
+                    text = { Text("New Game (Reset)") },
+                    onClick = {
+                        menuExpanded = false
+                        onNewGame()
+                    },
+                    modifier = Modifier.testTag("btn_new_game"),
+                )
             }
         }
     }
@@ -336,65 +405,61 @@ private fun PlayerBanner(
     trainingWheelsOn: Boolean,
     onToggleTrainingWheels: () -> Unit,
 ) {
-    val borderColor by animateColorAsState(
-        targetValue = if (isActiveTurn) SunnyGold else Color.Transparent,
-        label = "turnBorder",
+    val pillColor by animateColorAsState(
+        targetValue = if (isActiveTurn) SunnyGold.copy(alpha = 0.22f) else Color.Transparent,
+        label = "turnPill",
     )
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(if (isActiveTurn) 2.dp else 1.dp, if (isActiveTurn) borderColor else Color.Gray.copy(alpha = 0.25f)),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(pillColor)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.weight(1f),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(if (color == PieceColor.WHITE) Color(0xFFFFFDF7) else Color(0xFF2B3A4A))
-                        .border(1.5.dp, Color(0xFF4A3B2C), CircleShape),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (isActiveTurn) "$label • Your Turn" else label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isActiveTurn) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                // Resting Camp captured tray
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    capturedPieces.take(8).forEach { victimType ->
-                        ChessPieceArt(
-                            piece = Piece(color.opposite(), victimType),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    if (capturedPieces.size > 8) {
-                        Text(
-                            text = "+${capturedPieces.size - 8}",
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                    }
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(if (color == PieceColor.WHITE) Color(0xFFFFFDF7) else Color(0xFF222D38))
+                    .border(1.5.dp, Color(0xFF3B2B1C), CircleShape),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = if (isActiveTurn) "$label • Turn" else label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (isActiveTurn) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                capturedPieces.take(7).forEach { victimType ->
+                    ChessPieceArt(
+                        piece = Piece(color.opposite(), victimType),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+                if (capturedPieces.size > 7) {
+                    Text(
+                        text = "+${capturedPieces.size - 7}",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
             }
-
-            FilterChip(
-                selected = trainingWheelsOn,
-                onClick = onToggleTrainingWheels,
-                label = { Text(if (trainingWheelsOn) "Coach ON" else "Coach OFF", fontSize = 11.sp) },
-                modifier = Modifier.testTag("coach_toggle_${color.name.lowercase()}"),
-            )
         }
+
+        FilterChip(
+            selected = trainingWheelsOn,
+            onClick = onToggleTrainingWheels,
+            label = { Text(if (trainingWheelsOn) "Coach ON" else "Coach OFF", fontSize = 11.sp) },
+            modifier = Modifier.testTag("coach_toggle_${color.name.lowercase()}"),
+        )
     }
 }
 
@@ -652,35 +717,50 @@ private fun SafetyCoachOverlay(
 }
 
 @Composable
-private fun CubbyCoachCard(message: String) {
+private fun CubbyCoachCard(
+    message: String,
+    canUndo: Boolean,
+    onUndo: () -> Unit,
+    onHint: () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, SunnyGold.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, SunnyGold.copy(alpha = 0.45f)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ChessPieceArt(
                 piece = Piece(PieceColor.WHITE, PieceType.KING),
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(30.dp),
             )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = "Cubby the Coach",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            FilledTonalButton(
+                onClick = onUndo,
+                enabled = canUndo,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                modifier = Modifier.testTag("btn_undo"),
+            ) {
+                Text("Undo", fontSize = 11.sp, maxLines = 1)
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            FilledTonalButton(
+                onClick = onHint,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                modifier = Modifier.testTag("btn_hint"),
+            ) {
+                Text("Hint", fontSize = 11.sp, maxLines = 1)
             }
         }
     }

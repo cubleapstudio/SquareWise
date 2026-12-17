@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -94,61 +96,19 @@ fun AcademyQuestScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .safeDrawingPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TextButton(onClick = onBackClick) {
-                    Text("Map", fontWeight = FontWeight.SemiBold)
-                }
-                Text(
-                    text = definition.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilledTonalButton(
-                        onClick = {
-                            questState = session.undo()
-                            selectedSquare = null
-                            legalMoves = emptyMap()
-                        },
-                        enabled = questState.movesTaken > 0,
-                    ) { Text("Undo", fontSize = 11.sp) }
-                    TextButton(onClick = { resetCounter++ }) {
-                        Text("Reset", fontSize = 11.sp)
-                    }
-                }
-            }
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding(),
+    ) {
+        val isLandscape = maxWidth > maxHeight
+        val maxMovesText = definition.maxMoves?.let { " / $it" } ?: ""
 
-            // Moves counter pill
-            val maxMovesText = definition.maxMoves?.let { " / $it" } ?: ""
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Text(
-                    text = "Moves: ${questState.movesTaken}$maxMovesText • Par: ${definition.parMoves ?: "-"}",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
+        @Composable
+        fun QuestBoardPane(paneModifier: Modifier) {
             BoxWithConstraints(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = paneModifier,
                 contentAlignment = Alignment.Center,
             ) {
                 val side = min(maxWidth, maxHeight)
@@ -231,7 +191,6 @@ fun AcademyQuestScreen(
                                                     }
                                                 } else if (piece != null && piece.color == questState.board.sideToMove) {
                                                     val moves = session.legalMovesFrom(sq)
-                                                    // Prefer Queen promotion automatically in kids' quests
                                                     val byDest = moves.associateBy { it.to }
                                                     selectedSquare = sq
                                                     legalMoves = byDest
@@ -242,17 +201,10 @@ fun AcademyQuestScreen(
                                             },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        if (isBlocked) {
-                                            FenceObstacleGraphic()
-                                        }
-                                        if (hasStar) {
-                                            GoldStarGraphic()
-                                        }
+                                        if (isBlocked) FenceObstacleGraphic()
+                                        if (hasStar) GoldStarGraphic()
                                         if (piece != null) {
-                                            ChessPieceArt(
-                                                piece = piece,
-                                                modifier = Modifier.fillMaxSize(0.84f),
-                                            )
+                                            ChessPieceArt(piece = piece, modifier = Modifier.fillMaxSize(0.84f))
                                         }
                                         if (moveToHere != null) {
                                             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -269,26 +221,130 @@ fun AcademyQuestScreen(
                     }
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Cubby Hint Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, SunnyGold.copy(alpha = 0.55f)),
+        if (isLandscape) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                QuestBoardPane(Modifier.weight(1f).fillMaxSize())
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        TextButton(onClick = onBackClick) { Text("Map", fontWeight = FontWeight.SemiBold) }
+                        Text(definition.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FilledTonalButton(
+                                onClick = {
+                                    questState = session.undo()
+                                    selectedSquare = null
+                                    legalMoves = emptyMap()
+                                },
+                                enabled = questState.movesTaken > 0,
+                            ) { Text("Undo", fontSize = 11.sp) }
+                            TextButton(onClick = { resetCounter++ }) { Text("Reset", fontSize = 11.sp) }
+                        }
+                    }
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
+                        Text(
+                            text = "Moves: ${questState.movesTaken}$maxMovesText • Par: ${definition.parMoves ?: "-"}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        )
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, SunnyGold.copy(alpha = 0.55f)),
+                    ) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ChessPieceArt(piece = Piece(PieceColor.WHITE, PieceType.KING), modifier = Modifier.size(34.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(text = coachText, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    ChessPieceArt(
-                        piece = Piece(PieceColor.WHITE, PieceType.KING),
-                        modifier = Modifier.size(34.dp),
+                    TextButton(onClick = onBackClick) {
+                        Text("Map", fontWeight = FontWeight.SemiBold)
+                    }
+                    Text(
+                        text = definition.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(text = coachText, style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilledTonalButton(
+                            onClick = {
+                                questState = session.undo()
+                                selectedSquare = null
+                                legalMoves = emptyMap()
+                            },
+                            enabled = questState.movesTaken > 0,
+                        ) { Text("Undo", fontSize = 11.sp) }
+                        TextButton(onClick = { resetCounter++ }) {
+                            Text("Reset", fontSize = 11.sp)
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Text(
+                        text = "Moves: ${questState.movesTaken}$maxMovesText • Par: ${definition.parMoves ?: "-"}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                QuestBoardPane(Modifier.weight(1f).fillMaxWidth())
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, SunnyGold.copy(alpha = 0.55f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ChessPieceArt(
+                            piece = Piece(PieceColor.WHITE, PieceType.KING),
+                            modifier = Modifier.size(34.dp),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(text = coachText, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }
