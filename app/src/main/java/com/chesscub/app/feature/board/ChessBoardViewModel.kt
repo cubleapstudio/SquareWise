@@ -108,6 +108,7 @@ class ChessBoardViewModel(
     private val undoStack = ArrayDeque<GameSnapshot>()
     private val moveHistory = mutableListOf<MoveRecord>()
     private var botJob: Job? = null
+    private var botGeneration: Long = 0L
     private var positionCounts = mutableMapOf<String, Int>().apply {
         put(initialBoard.toPositionKey(), 1)
     }
@@ -172,6 +173,7 @@ class ChessBoardViewModel(
     }
 
     fun onUndo() {
+        botGeneration++
         botJob?.cancel()
         var prev = undoStack.removeLastOrNull() ?: return
         if (botProfile != null) {
@@ -279,6 +281,7 @@ class ChessBoardViewModel(
     }
 
     fun onNewGame() {
+        botGeneration++
         botJob?.cancel()
         undoStack.clear()
         moveHistory.clear()
@@ -398,10 +401,18 @@ class ChessBoardViewModel(
             current.blackCaptured
         }
 
+        val shouldShowCaptureTheatre = capturedPiece != null && attackingPiece != null && when (current.captureAnimationMode) {
+            CaptureAnimationMode.ALWAYS -> true
+            CaptureAnimationMode.MAJOR_PIECES_ONLY -> attackingPiece.type != PieceType.PAWN
+            CaptureAnimationMode.OFF -> false
+        }
+
         val soundStreamId = if (current.soundEnabled) {
             when {
                 nextStatus is GameStatus.Checkmate -> audio.playSound(SoundEffect.VICTORY)
                 nextStatus is GameStatus.Check -> audio.playSound(SoundEffect.CHECK)
+                capturedPiece != null && shouldShowCaptureTheatre && attackingPiece != null ->
+                    audio.playSound(SoundEffect.forCaptureBy(attackingPiece.type))
                 capturedPiece != null -> audio.playSound(SoundEffect.CAPTURE)
                 else -> audio.playSound(SoundEffect.MOVE)
             }
@@ -409,16 +420,11 @@ class ChessBoardViewModel(
             0
         }
 
-        val shouldShowCaptureTheatre = capturedPiece != null && attackingPiece != null && when (current.captureAnimationMode) {
-            CaptureAnimationMode.ALWAYS -> true
-            CaptureAnimationMode.MAJOR_PIECES_ONLY -> attackingPiece.type != PieceType.PAWN
-            CaptureAnimationMode.OFF -> false
-        }
         val captureEvent = if (shouldShowCaptureTheatre) {
             CaptureEvent(
                 id = System.nanoTime(),
-                attacker = attackingPiece!!,
-                victim = capturedPiece!!,
+                attacker = attackingPiece,
+                victim = capturedPiece,
                 soundStreamId = soundStreamId,
             )
         } else {
@@ -475,6 +481,8 @@ class ChessBoardViewModel(
         val current = _uiState.value
         if (current.board.sideToMove == humanColor || isGameOver(current.status)) return
 
+        val myGen = ++botGeneration
+        val expectedKey = current.board.toPositionKey()
         botJob?.cancel()
         botJob = viewModelScope.launch {
             _uiState.update {
@@ -487,13 +495,17 @@ class ChessBoardViewModel(
                 delay(bot.thinkDelayMs)
             }
             val boardSnapshot = _uiState.value.board
+            if (myGen != botGeneration || boardSnapshot.toPositionKey() != expectedKey) return@launch
+
             val botMove = withContext(aiDispatcher) {
                 ChessAiEngine.chooseMove(boardSnapshot, bot)
             }
             // Wait politely if player's capture animation is still playing
-            while (_uiState.value.activeCaptureEvent != null) {
+            while (_uiState.value.activeCaptureEvent != null && myGen == botGeneration) {
                 delay(80L)
             }
+            if (myGen != botGeneration || _uiState.value.board.toPositionKey() != expectedKey) return@launch
+
             _uiState.update { it.copy(isBotThinking = false) }
             if (botMove != null && !isGameOver(_uiState.value.status)) {
                 executeMove(botMove)
@@ -508,7 +520,7 @@ class ChessBoardViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        botGeneration++
         botJob?.cancel()
-        audio.release()
     }
 }

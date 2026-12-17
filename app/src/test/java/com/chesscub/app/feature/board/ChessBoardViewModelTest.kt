@@ -124,6 +124,7 @@ class ChessBoardViewModelTest {
         assertNotNull(event)
         assertEquals(PieceType.PAWN, event?.attacker?.type)
         assertEquals(PieceType.PAWN, event?.victim?.type)
+        assertEquals(SoundEffect.PAWN_BONK, audio.played.last())
 
         vm.onCaptureAnimationFinished()
         assertNull(vm.uiState.value.activeCaptureEvent)

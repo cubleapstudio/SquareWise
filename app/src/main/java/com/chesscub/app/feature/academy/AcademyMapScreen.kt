@@ -49,6 +49,7 @@ fun AcademyMapScreen(
     onBackClick: () -> Unit,
     onOpenBoardSetup: () -> Unit,
     onOpenQuest: (String) -> Unit,
+    onRequirePass: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val progress by progressRepo.progress.collectAsStateWithLifecycle()
@@ -130,10 +131,14 @@ fun AcademyMapScreen(
             }
 
             CubAcademyCurriculum.worlds.forEach { world ->
+                val isUnlocked = world.isFree || progress.kingdomPassUnlocked
                 WorldSectionCard(
                     world = world,
+                    isUnlocked = isUnlocked,
                     questStars = progress.questStars,
-                    onQuestClick = onOpenQuest,
+                    onQuestClick = { qId ->
+                        if (isUnlocked) onOpenQuest(qId) else onRequirePass()
+                    },
                 )
             }
         }
@@ -143,6 +148,7 @@ fun AcademyMapScreen(
 @Composable
 private fun WorldSectionCard(
     world: AcademyWorld,
+    isUnlocked: Boolean,
     questStars: Map<String, Int>,
     onQuestClick: (String) -> Unit,
 ) {
@@ -171,10 +177,14 @@ private fun WorldSectionCard(
                 }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (world.isFree) SafeEmerald.copy(alpha = 0.18f) else SunnyGold.copy(alpha = 0.22f),
+                    color = if (isUnlocked) SafeEmerald.copy(alpha = 0.18f) else SunnyGold.copy(alpha = 0.22f),
                 ) {
                     Text(
-                        text = if (world.isFree) "FREE" else "PASS",
+                        text = when {
+                            world.isFree -> "FREE"
+                            isUnlocked -> "UNLOCKED"
+                            else -> "LOCKED"
+                        },
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),

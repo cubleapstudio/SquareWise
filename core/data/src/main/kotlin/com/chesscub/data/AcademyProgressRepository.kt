@@ -1,6 +1,7 @@
 package com.chesscub.data
 
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +36,7 @@ class AcademyProgressRepository(
         val clamped = stars.coerceIn(0, 3)
         val existing = _progress.value.questStars[questId] ?: 0
         if (clamped <= existing) return
-        prefs.edit().putInt("quest_$questId", clamped).apply()
+        prefs.edit { putInt("quest_$questId", clamped) }
         _progress.update {
             it.copy(questStars = it.questStars + (questId to clamped))
         }
@@ -44,12 +45,12 @@ class AcademyProgressRepository(
     fun recordBoardSetupStars(stars: Int) {
         val clamped = stars.coerceIn(0, 3)
         if (clamped <= _progress.value.boardSetupStars) return
-        prefs.edit().putInt("board_setup_stars", clamped).apply()
+        prefs.edit { putInt("board_setup_stars", clamped) }
         _progress.update { it.copy(boardSetupStars = clamped) }
     }
 
     fun setKingdomPassUnlocked(unlocked: Boolean) {
-        prefs.edit().putBoolean("kingdom_pass_unlocked", unlocked).apply()
+        prefs.edit { putBoolean("kingdom_pass_unlocked", unlocked) }
         _progress.update { it.copy(kingdomPassUnlocked = unlocked) }
     }
 

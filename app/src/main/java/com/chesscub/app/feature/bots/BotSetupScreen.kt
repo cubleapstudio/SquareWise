@@ -57,7 +57,9 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BotSetupScreen(
+    kingdomPassUnlocked: Boolean = true,
     onBackClick: () -> Unit,
+    onRequirePass: () -> Unit = {},
     onStartMatch: (
         botId: String,
         humanColor: PieceColor,
@@ -106,14 +108,20 @@ fun BotSetupScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             BotRoster.ALL_BOTS.forEach { bot ->
+                val isUnlocked = bot.isFree || kingdomPassUnlocked
                 BotPersonaCard(
                     bot = bot,
+                    isUnlocked = isUnlocked,
                     isSelected = selectedBot.id == bot.id,
                     onClick = {
-                        selectedBot = bot
-                        customDepth = bot.searchDepth
-                        customBlunder = bot.blunderChance
-                        customStyle = bot.playStyle
+                        if (isUnlocked) {
+                            selectedBot = bot
+                            customDepth = bot.searchDepth
+                            customBlunder = bot.blunderChance
+                            customStyle = bot.playStyle
+                        } else {
+                            onRequirePass()
+                        }
                     },
                 )
             }
@@ -191,7 +199,13 @@ fun BotSetupScreen(
                         }
                         Switch(
                             checked = useCustomLab,
-                            onCheckedChange = { useCustomLab = it },
+                            onCheckedChange = { wantCustom ->
+                                if (wantCustom && !kingdomPassUnlocked) {
+                                    onRequirePass()
+                                } else {
+                                    useCustomLab = wantCustom
+                                }
+                            },
                             modifier = Modifier.testTag("switch_custom_lab"),
                         )
                     }
@@ -264,6 +278,7 @@ fun BotSetupScreen(
 @Composable
 private fun BotPersonaCard(
     bot: BotProfile,
+    isUnlocked: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -311,10 +326,14 @@ private fun BotPersonaCard(
                     }
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (bot.isFree) Color(0xFF1E9E5A).copy(alpha = 0.18f) else Color(0xFF6B4423).copy(alpha = 0.15f),
+                        color = if (isUnlocked) Color(0xFF1E9E5A).copy(alpha = 0.18f) else Color(0xFF6B4423).copy(alpha = 0.15f),
                     ) {
                         Text(
-                            text = if (bot.isFree) "FREE" else "PASS",
+                            text = when {
+                                bot.isFree -> "FREE"
+                                isUnlocked -> "UNLOCKED"
+                                else -> "LOCKED"
+                            },
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),

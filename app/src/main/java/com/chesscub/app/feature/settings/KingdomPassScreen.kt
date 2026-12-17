@@ -1,5 +1,6 @@
 package com.chesscub.app.feature.settings
 
+import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +55,10 @@ fun KingdomPassScreen(
     modifier: Modifier = Modifier,
 ) {
     val progress by progressRepo.progress.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val isDebuggable = remember(context) {
+        (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    }
     val scope = rememberCoroutineScope()
     var statusBanner by remember { mutableStateOf<String?>(null) }
 
@@ -146,7 +152,7 @@ fun KingdomPassScreen(
                         ) {
                             Text("Unlock Kingdom Pass (${ProductIds.KINGDOM_PASS_LIFETIME})", fontWeight = FontWeight.Bold)
                         }
-                    } else {
+                    } else if (isDebuggable) {
                         OutlinedButton(
                             onClick = {
                                 progressRepo.setKingdomPassUnlocked(false)

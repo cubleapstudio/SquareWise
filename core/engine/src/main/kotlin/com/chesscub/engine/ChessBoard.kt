@@ -51,7 +51,29 @@ class ChessBoard private constructor(
         )
     }
 
-    fun toPositionKey(): String = buildString {
+    fun toPositionKey(): String {
+        val effectiveEp = if (enPassantTarget != null && hasLegalEnPassantCapture()) {
+            enPassantTarget.toAlgebraic()
+        } else {
+            "-"
+        }
+        return buildString {
+            append(boardPlacementFen())
+            append(' ')
+            append(if (sideToMove == PieceColor.WHITE) 'w' else 'b')
+            append(' ')
+            append(castlingRights.toFen())
+            append(' ')
+            append(effectiveEp)
+        }
+    }
+
+    private fun hasLegalEnPassantCapture(): Boolean {
+        val ep = enPassantTarget ?: return false
+        return StandardChessEngine.generateLegalMoves(this).any { it.isEnPassant && it.to == ep }
+    }
+
+    fun toFen(): String = buildString {
         append(boardPlacementFen())
         append(' ')
         append(if (sideToMove == PieceColor.WHITE) 'w' else 'b')
@@ -59,9 +81,11 @@ class ChessBoard private constructor(
         append(castlingRights.toFen())
         append(' ')
         append(enPassantTarget?.toAlgebraic() ?: "-")
+        append(' ')
+        append(halfmoveClock)
+        append(' ')
+        append(fullmoveNumber)
     }
-
-    fun toFen(): String = "${toPositionKey()} $halfmoveClock $fullmoveNumber"
 
     private fun boardPlacementFen(): String = buildString {
         for (row in dimensions.rows - 1 downTo 0) {

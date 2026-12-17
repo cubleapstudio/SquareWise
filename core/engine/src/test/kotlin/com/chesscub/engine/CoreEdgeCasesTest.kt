@@ -96,6 +96,16 @@ class CoreEdgeCasesTest {
     }
 
     @Test
+    fun `irrelevant en passant target produces identical position key for repetition`() {
+        // After 1. e4, Black has no pawn on d4 or f4, so e3 is not a legal en-passant capture
+        val start = ChessBoard.standard()
+        val e4 = StandardChessEngine.generateLegalMoves(start).first { it.toUci() == "e2e4" }
+        val afterE4 = StandardChessEngine.applyMove(start, e4)
+        val sameWithoutEp = ChessBoard.fromFen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1")
+        assertEquals(sameWithoutEp.toPositionKey(), afterE4.toPositionKey())
+    }
+
+    @Test
     fun `quest session supports reach square, capture all enemies, and out of moves`() {
         val reachQuest = QuestDefinition(
             id = "w1_reach",

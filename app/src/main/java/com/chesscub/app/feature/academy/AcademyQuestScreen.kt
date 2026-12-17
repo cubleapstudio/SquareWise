@@ -163,7 +163,9 @@ fun AcademyQuestScreen(
                                                     selectedSquare = null
                                                     legalMoves = emptyMap()
 
-                                                    val streamId = if (victim != null) {
+                                                    val streamId = if (victim != null && attacker != null) {
+                                                        audio.playSound(SoundEffect.forCaptureBy(attacker.type))
+                                                    } else if (victim != null) {
                                                         audio.playSound(SoundEffect.CAPTURE)
                                                     } else if (next.outcome.name.startsWith("WON")) {
                                                         audio.playSound(SoundEffect.VICTORY)
