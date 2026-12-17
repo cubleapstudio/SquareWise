@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import com.chesscub.app.audio.BoardAudioFeedback
 import com.chesscub.app.audio.NoOpBoardAudioFeedback
 import com.chesscub.app.audio.SoundEffect
+import com.chesscub.app.feature.animations.CaptureEvent
+import com.chesscub.data.CaptureAnimationMode
 import com.chesscub.engine.ChessBoard
 import com.chesscub.engine.GameStatus
 import com.chesscub.engine.Move
@@ -27,6 +29,8 @@ data class BoardUiState(
     val hintedMove: Move? = null,
     val lastMove: Move? = null,
     val pendingPromotion: Pair<Square, Square>? = null,
+    val activeCaptureEvent: CaptureEvent? = null,
+    val captureAnimationMode: CaptureAnimationMode = CaptureAnimationMode.ALWAYS,
     val whiteCaptured: List<PieceType> = emptyList(),
     val blackCaptured: List<PieceType> = emptyList(),
     val whiteTrainingWheels: Boolean = true,
@@ -35,7 +39,7 @@ data class BoardUiState(
     val voiceEnabled: Boolean = false,
     val canUndo: Boolean = false,
     val moveCount: Int = 0,
-    val coachMessage: String = "Tap any White piece to see where it can go!",
+    val coachMessage: String = "Tap any Ivory piece to see where it can go!",
 ) {
     val activeTrainingWheels: Boolean
         get() = if (board.sideToMove == PieceColor.WHITE) whiteTrainingWheels else blackTrainingWheels
@@ -194,6 +198,23 @@ class ChessBoardViewModel(
         _uiState.update { it.copy(voiceEnabled = !it.voiceEnabled) }
     }
 
+    fun onCycleCaptureAnimationMode() {
+        _uiState.update {
+            val next = when (it.captureAnimationMode) {
+                CaptureAnimationMode.ALWAYS -> CaptureAnimationMode.MAJOR_PIECES_ONLY
+                CaptureAnimationMode.MAJOR_PIECES_ONLY -> CaptureAnimationMode.OFF
+                CaptureAnimationMode.OFF -> CaptureAnimationMode.ALWAYS
+            }
+            it.copy(captureAnimationMode = next)
+        }
+    }
+
+    fun onCaptureAnimationFinished() {
+        val active = _uiState.value.activeCaptureEvent ?: return
+        audio.stopStream(active.soundStreamId)
+        _uiState.update { it.copy(activeCaptureEvent = null) }
+    }
+
     fun onNewGame() {
         undoStack.clear()
         val start = ChessBoard.standard()
@@ -201,6 +222,7 @@ class ChessBoardViewModel(
         _uiState.update {
             BoardUiState(
                 board = start,
+                captureAnimationMode = it.captureAnimationMode,
                 whiteTrainingWheels = it.whiteTrainingWheels,
                 blackTrainingWheels = it.blackTrainingWheels,
                 soundEnabled = it.soundEnabled,
@@ -275,6 +297,7 @@ class ChessBoardViewModel(
         } else {
             current.board[move.to]
         }
+        val attackingPiece = current.board[move.from]
 
         val nextBoard = StandardChessEngine.applyMove(current.board, move)
         val key = nextBoard.toPositionKey()
@@ -292,13 +315,31 @@ class ChessBoardViewModel(
             current.blackCaptured
         }
 
-        if (current.soundEnabled) {
+        val soundStreamId = if (current.soundEnabled) {
             when {
                 nextStatus is GameStatus.Checkmate -> audio.playSound(SoundEffect.VICTORY)
                 nextStatus is GameStatus.Check -> audio.playSound(SoundEffect.CHECK)
                 capturedPiece != null -> audio.playSound(SoundEffect.CAPTURE)
                 else -> audio.playSound(SoundEffect.MOVE)
             }
+        } else {
+            0
+        }
+
+        val shouldShowCaptureTheatre = capturedPiece != null && attackingPiece != null && when (current.captureAnimationMode) {
+            CaptureAnimationMode.ALWAYS -> true
+            CaptureAnimationMode.MAJOR_PIECES_ONLY -> attackingPiece.type != PieceType.PAWN
+            CaptureAnimationMode.OFF -> false
+        }
+        val captureEvent = if (shouldShowCaptureTheatre) {
+            CaptureEvent(
+                id = System.nanoTime(),
+                attacker = attackingPiece!!,
+                victim = capturedPiece!!,
+                soundStreamId = soundStreamId,
+            )
+        } else {
+            null
         }
 
         val turnLabel = if (nextBoard.sideToMove == PieceColor.WHITE) "White's" else "Black's"
@@ -334,6 +375,7 @@ class ChessBoardViewModel(
                 hintedMove = null,
                 lastMove = move,
                 pendingPromotion = null,
+                activeCaptureEvent = captureEvent,
                 whiteCaptured = nextWhiteCaptured,
                 blackCaptured = nextBlackCaptured,
                 canUndo = true,

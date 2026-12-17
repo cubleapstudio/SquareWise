@@ -1,6 +1,9 @@
 package com.chesscub.app.feature.board
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -42,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -61,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.chesscub.app.feature.animations.CaptureTheatreOverlay
 import com.chesscub.app.theme.AmberAlert
 import com.chesscub.app.theme.ChessCubTheme
 import com.chesscub.app.theme.CoralCheck
@@ -69,6 +74,7 @@ import com.chesscub.app.theme.SafeEmerald
 import com.chesscub.app.theme.StorybookWood
 import com.chesscub.app.theme.SunnyGold
 import com.chesscub.app.theme.WarmSand
+import com.chesscub.data.CaptureAnimationMode
 import com.chesscub.engine.GameStatus
 import com.chesscub.engine.MoveSafety
 import com.chesscub.engine.Piece
@@ -96,6 +102,8 @@ fun ChessBoardRoute(
         onToggleTrainingWheels = viewModel::onToggleTrainingWheels,
         onToggleSound = viewModel::onToggleSound,
         onToggleVoice = viewModel::onToggleVoice,
+        onCycleCaptureMode = viewModel::onCycleCaptureAnimationMode,
+        onCaptureAnimationFinished = viewModel::onCaptureAnimationFinished,
         onBackClick = onBackClick,
         modifier = modifier,
     )
@@ -114,71 +122,83 @@ fun ChessBoardScreen(
     onToggleTrainingWheels: (PieceColor) -> Unit,
     onToggleSound: () -> Unit,
     onToggleVoice: () -> Unit,
+    onCycleCaptureMode: () -> Unit = {},
+    onCaptureAnimationFinished: () -> Unit = {},
     onBackClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        TopActionBar(
-            canUndo = state.canUndo,
-            soundEnabled = state.soundEnabled,
-            voiceEnabled = state.voiceEnabled,
-            onBackClick = onBackClick,
-            onUndo = onUndo,
-            onHint = onHint,
-            onToggleSound = onToggleSound,
-            onToggleVoice = onToggleVoice,
-            onNewGame = onNewGame,
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        PlayerBanner(
-            label = "Midnight Team",
-            color = PieceColor.BLACK,
-            isActiveTurn = state.board.sideToMove == PieceColor.BLACK,
-            capturedPieces = state.blackCaptured,
-            trainingWheelsOn = state.blackTrainingWheels,
-            onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.BLACK) },
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        BoxWithConstraints(
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .safeDrawingPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val boardSide = min(maxWidth, maxHeight)
-            InteractiveChessBoard(
-                state = state,
-                onSquareTapped = onSquareTapped,
-                onDragMove = onDragMove,
-                modifier = Modifier.size(boardSide),
+            TopActionBar(
+                canUndo = state.canUndo,
+                soundEnabled = state.soundEnabled,
+                captureMode = state.captureAnimationMode,
+                onBackClick = onBackClick,
+                onUndo = onUndo,
+                onHint = onHint,
+                onCycleCaptureMode = onCycleCaptureMode,
+                onToggleSound = onToggleSound,
+                onNewGame = onNewGame,
             )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            PlayerBanner(
+                label = "Midnight Team",
+                color = PieceColor.BLACK,
+                isActiveTurn = state.board.sideToMove == PieceColor.BLACK,
+                capturedPieces = state.blackCaptured,
+                trainingWheelsOn = state.blackTrainingWheels,
+                onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.BLACK) },
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                val boardSide = min(maxWidth, maxHeight)
+                InteractiveChessBoard(
+                    state = state,
+                    onSquareTapped = onSquareTapped,
+                    onDragMove = onDragMove,
+                    modifier = Modifier.size(boardSide),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            PlayerBanner(
+                label = "Ivory Team",
+                color = PieceColor.WHITE,
+                isActiveTurn = state.board.sideToMove == PieceColor.WHITE,
+                capturedPieces = state.whiteCaptured,
+                trainingWheelsOn = state.whiteTrainingWheels,
+                onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.WHITE) },
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            CubbyCoachCard(message = state.coachMessage)
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
-        PlayerBanner(
-            label = "Ivory Team",
-            color = PieceColor.WHITE,
-            isActiveTurn = state.board.sideToMove == PieceColor.WHITE,
-            capturedPieces = state.whiteCaptured,
-            trainingWheelsOn = state.whiteTrainingWheels,
-            onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.WHITE) },
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        CubbyCoachCard(message = state.coachMessage)
+        val captureEvent = state.activeCaptureEvent
+        if (captureEvent != null) {
+            CaptureTheatreOverlay(
+                event = captureEvent,
+                onFinished = onCaptureAnimationFinished,
+            )
+        }
     }
 
     if (state.pendingPromotion != null) {
@@ -189,7 +209,10 @@ fun ChessBoardScreen(
         )
     }
 
-    if (state.status !is GameStatus.InProgress && state.status !is GameStatus.Check) {
+    if (state.activeCaptureEvent == null &&
+        state.status !is GameStatus.InProgress &&
+        state.status !is GameStatus.Check
+    ) {
         GameOverDialog(
             status = state.status,
             onPlayAgain = onNewGame,
@@ -201,14 +224,19 @@ fun ChessBoardScreen(
 private fun TopActionBar(
     canUndo: Boolean,
     soundEnabled: Boolean,
-    voiceEnabled: Boolean,
+    captureMode: CaptureAnimationMode,
     onBackClick: (() -> Unit)?,
     onUndo: () -> Unit,
     onHint: () -> Unit,
+    onCycleCaptureMode: () -> Unit,
     onToggleSound: () -> Unit,
-    onToggleVoice: () -> Unit,
     onNewGame: () -> Unit,
 ) {
+    val fxLabel = when (captureMode) {
+        CaptureAnimationMode.ALWAYS -> "FX: All"
+        CaptureAnimationMode.MAJOR_PIECES_ONLY -> "FX: Major"
+        CaptureAnimationMode.OFF -> "FX: Off"
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -228,7 +256,7 @@ private fun TopActionBar(
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilledTonalButton(
@@ -236,19 +264,19 @@ private fun TopActionBar(
                 enabled = canUndo,
                 modifier = Modifier.testTag("btn_undo"),
             ) {
-                Text("Undo", fontSize = 12.sp)
+                Text("Undo", fontSize = 11.sp)
             }
             FilledTonalButton(
                 onClick = onHint,
                 modifier = Modifier.testTag("btn_hint"),
             ) {
-                Text("Hint", fontSize = 12.sp)
+                Text("Hint", fontSize = 11.sp)
+            }
+            TextButton(onClick = onCycleCaptureMode, modifier = Modifier.testTag("btn_fx_mode")) {
+                Text(fxLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
             TextButton(onClick = onToggleSound) {
-                Text(if (soundEnabled) "SFX On" else "SFX Off", fontSize = 11.sp)
-            }
-            TextButton(onClick = onToggleVoice) {
-                Text(if (voiceEnabled) "Voice" else "Mute", fontSize = 11.sp)
+                Text(if (soundEnabled) "SFX" else "Mute", fontSize = 11.sp)
             }
             TextButton(onClick = onNewGame, modifier = Modifier.testTag("btn_new_game")) {
                 Text("Reset", fontSize = 11.sp)
@@ -463,9 +491,19 @@ private fun InteractiveChessBoard(
                                 }
 
                                 if (piece != null && draggedFrom != sq) {
+                                    val pieceScale by animateFloatAsState(
+                                        targetValue = if (isSelected) 1.14f else 1.0f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                            stiffness = Spring.StiffnessMedium,
+                                        ),
+                                        label = "pieceSelectScale",
+                                    )
                                     ChessPieceArt(
                                         piece = piece,
-                                        modifier = Modifier.fillMaxSize(0.84f),
+                                        modifier = Modifier
+                                            .fillMaxSize(0.84f)
+                                            .scale(pieceScale),
                                     )
                                 }
 

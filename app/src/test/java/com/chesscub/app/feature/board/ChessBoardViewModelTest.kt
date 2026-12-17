@@ -2,8 +2,10 @@ package com.chesscub.app.feature.board
 
 import com.chesscub.app.audio.BoardAudioFeedback
 import com.chesscub.app.audio.SoundEffect
+import com.chesscub.data.CaptureAnimationMode
 import com.chesscub.engine.GameStatus
 import com.chesscub.engine.PieceColor
+import com.chesscub.engine.PieceType
 import com.chesscub.engine.Square
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,5 +83,33 @@ class ChessBoardViewModelTest {
         vm.onHintRequested()
         assertNotNull(vm.uiState.value.hintedMove)
         assertNotNull(vm.uiState.value.selectedSquare)
+    }
+
+    @Test
+    fun `capturing a pawn triggers capture theatre event and supports mode toggling and skip`() {
+        val audio = RecordingAudioFeedback()
+        val vm = ChessBoardViewModel(audio)
+
+        // 1. e4 d5 2. exd5 (Pawn captures Pawn)
+        vm.onDragMove(Square.fromAlgebraic("e2"), Square.fromAlgebraic("e4"))
+        vm.onDragMove(Square.fromAlgebraic("d7"), Square.fromAlgebraic("d5"))
+        vm.onDragMove(Square.fromAlgebraic("e4"), Square.fromAlgebraic("d5"))
+
+        val event = vm.uiState.value.activeCaptureEvent
+        assertNotNull(event)
+        assertEquals(PieceType.PAWN, event?.attacker?.type)
+        assertEquals(PieceType.PAWN, event?.victim?.type)
+
+        vm.onCaptureAnimationFinished()
+        assertNull(vm.uiState.value.activeCaptureEvent)
+
+        // Cycle to MAJOR_PIECES_ONLY -> Pawn capture should NOT trigger Capture Theatre
+        vm.onCycleCaptureAnimationMode()
+        assertEquals(CaptureAnimationMode.MAJOR_PIECES_ONLY, vm.uiState.value.captureAnimationMode)
+        vm.onNewGame()
+        vm.onDragMove(Square.fromAlgebraic("e2"), Square.fromAlgebraic("e4"))
+        vm.onDragMove(Square.fromAlgebraic("d7"), Square.fromAlgebraic("d5"))
+        vm.onDragMove(Square.fromAlgebraic("e4"), Square.fromAlgebraic("d5"))
+        assertNull(vm.uiState.value.activeCaptureEvent)
     }
 }
