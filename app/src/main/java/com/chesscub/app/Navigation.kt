@@ -27,10 +27,14 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.chesscub.app.audio.AndroidSoundAndVoiceManager
+import com.chesscub.app.feature.academy.AcademyMapScreen
+import com.chesscub.app.feature.academy.AcademyQuestScreen
+import com.chesscub.app.feature.academy.BoardSetupPuzzleScreen
 import com.chesscub.app.feature.board.ChessBoardRoute
 import com.chesscub.app.feature.board.ChessBoardViewModel
 import com.chesscub.app.feature.bots.BotSetupScreen
 import com.chesscub.app.ui.main.MainScreen
+import com.chesscub.data.AcademyProgressRepository
 import com.chesscub.engine.PieceColor
 import com.chesscub.engine.ai.BotPlayStyle
 import com.chesscub.engine.ai.BotRoster
@@ -117,6 +121,41 @@ fun MainNavigation() {
                     }
                     ChessBoardRoute(
                         viewModel = boardViewModel,
+                        onBackClick = { backStack.removeLastOrNull() },
+                    )
+                }
+                entry<AcademyMap> {
+                    val context = LocalContext.current
+                    val progressRepo = remember(context) { AcademyProgressRepository(context) }
+                    AcademyMapScreen(
+                        progressRepo = progressRepo,
+                        onBackClick = { backStack.removeLastOrNull() },
+                        onOpenBoardSetup = { backStack.add(BoardSetupPuzzle) },
+                        onOpenQuest = { qId -> backStack.add(AcademyQuest(qId)) },
+                    )
+                }
+                entry<AcademyQuest> { key ->
+                    val context = LocalContext.current
+                    val progressRepo = remember(context) { AcademyProgressRepository(context) }
+                    val audioManager = remember(context) { AndroidSoundAndVoiceManager(context) }
+                    AcademyQuestScreen(
+                        questId = key.questId,
+                        progressRepo = progressRepo,
+                        audio = audioManager,
+                        onBackClick = { backStack.removeLastOrNull() },
+                        onOpenQuest = { nextId ->
+                            backStack.removeLastOrNull()
+                            backStack.add(AcademyQuest(nextId))
+                        },
+                    )
+                }
+                entry<BoardSetupPuzzle> {
+                    val context = LocalContext.current
+                    val progressRepo = remember(context) { AcademyProgressRepository(context) }
+                    val audioManager = remember(context) { AndroidSoundAndVoiceManager(context) }
+                    BoardSetupPuzzleScreen(
+                        progressRepo = progressRepo,
+                        audio = audioManager,
                         onBackClick = { backStack.removeLastOrNull() },
                     )
                 }

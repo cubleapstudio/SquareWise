@@ -19,3 +19,9 @@ data class PlayVsBot(
     val customBlunder: Float,
     val customStyleName: String,
 ) : NavKey
+
+@Serializable data object AcademyMap : NavKey
+
+@Serializable data class AcademyQuest(val questId: String) : NavKey
+
+@Serializable data object BoardSetupPuzzle : NavKey

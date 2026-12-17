@@ -27,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
+import com.chesscub.app.AcademyMap
 import com.chesscub.app.BotSetup
 import com.chesscub.app.PassAndPlay
 import com.chesscub.app.data.DefaultDataRepository
@@ -46,6 +47,7 @@ fun MainScreen(
     ChessCubHomeContent(
         onPlayPassAndPlay = { onItemClick(PassAndPlay) },
         onPlayVsBot = { onItemClick(BotSetup) },
+        onOpenAcademy = { onItemClick(AcademyMap) },
         modifier = modifier,
     )
 }
@@ -54,6 +56,7 @@ fun MainScreen(
 internal fun ChessCubHomeContent(
     onPlayPassAndPlay: () -> Unit,
     onPlayVsBot: () -> Unit = {},
+    onOpenAcademy: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -96,16 +99,33 @@ internal fun ChessCubHomeContent(
         Spacer(modifier = Modifier.height(28.dp))
 
         Button(
-            onClick = onPlayVsBot,
+            onClick = onOpenAcademy,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(60.dp)
+                .testTag("btn_cub_academy"),
+            shape = RoundedCornerShape(18.dp),
+        ) {
+            Text(
+                text = "Cub Academy (Learn & Quests)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        FilledTonalButton(
+            onClick = onPlayVsBot,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
                 .testTag("btn_play_vs_bot"),
             shape = RoundedCornerShape(18.dp),
         ) {
             Text(
                 text = "Play vs. Animal Bots",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -126,14 +146,6 @@ internal fun ChessCubHomeContent(
                 fontWeight = FontWeight.Bold,
             )
         }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        ModePreviewCard(
-            title = "Cub Academy Quests",
-            subtitle = "Coming in Phase 5: 6 Worlds of 4x4 & 5x5 mini-board adventures",
-            piece = Piece(PieceColor.WHITE, PieceType.PAWN),
-        )
     }
 }
 
