@@ -6,7 +6,9 @@ import com.chesscub.app.audio.BoardAudioFeedback
 import com.chesscub.app.audio.NoOpBoardAudioFeedback
 import com.chesscub.app.audio.SoundEffect
 import com.chesscub.app.feature.animations.CaptureEvent
+import com.chesscub.data.AcademyProgressRepository
 import com.chesscub.data.CaptureAnimationMode
+import com.chesscub.data.SettingsRepository
 import com.chesscub.engine.ChessBoard
 import com.chesscub.engine.GameStatus
 import com.chesscub.engine.GameSummary
@@ -30,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,6 +84,8 @@ class ChessBoardViewModel(
     private val botProfile: BotProfile? = null,
     private val humanColor: PieceColor = PieceColor.WHITE,
     private val handicap: PieceHandicap = PieceHandicap.NONE,
+    private val settingsRepository: SettingsRepository? = null,
+    private val progressRepository: AcademyProgressRepository? = null,
     private val aiDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
@@ -114,6 +119,21 @@ class ChessBoardViewModel(
     }
 
     init {
+        if (settingsRepository != null) {
+            viewModelScope.launch {
+                val saved = settingsRepository.settings.first()
+                _uiState.update {
+                    it.copy(
+                        soundEnabled = saved.soundEnabled,
+                        voiceEnabled = saved.voiceEnabled,
+                        captureAnimationMode = saved.captureAnimationMode,
+                        whiteTrainingWheels = saved.whiteTrainingWheels,
+                        blackTrainingWheels = saved.blackTrainingWheels,
+                        tabletopFlip = if (botProfile == null) saved.tabletopFlipDefault else false,
+                    )
+                }
+            }
+        }
         maybeTriggerBotTurn()
     }
 
@@ -242,35 +262,58 @@ class ChessBoardViewModel(
     }
 
     fun onToggleTrainingWheels(color: PieceColor) {
+        val nextVal = if (color == PieceColor.WHITE) {
+            !_uiState.value.whiteTrainingWheels
+        } else {
+            !_uiState.value.blackTrainingWheels
+        }
         _uiState.update {
             if (color == PieceColor.WHITE) {
-                it.copy(whiteTrainingWheels = !it.whiteTrainingWheels)
+                it.copy(whiteTrainingWheels = nextVal)
             } else {
-                it.copy(blackTrainingWheels = !it.blackTrainingWheels)
+                it.copy(blackTrainingWheels = nextVal)
             }
+        }
+        settingsRepository?.let { repo ->
+            viewModelScope.launch { repo.setTrainingWheels(color == PieceColor.WHITE, nextVal) }
         }
     }
 
     fun onToggleSound() {
-        _uiState.update { it.copy(soundEnabled = !it.soundEnabled) }
+        val nextVal = !_uiState.value.soundEnabled
+        _uiState.update { it.copy(soundEnabled = nextVal) }
+        settingsRepository?.let { repo ->
+            viewModelScope.launch { repo.setSoundEnabled(nextVal) }
+        }
     }
 
     fun onToggleVoice() {
-        _uiState.update { it.copy(voiceEnabled = !it.voiceEnabled) }
+        val nextVal = !_uiState.value.voiceEnabled
+        _uiState.update { it.copy(voiceEnabled = nextVal) }
+        settingsRepository?.let { repo ->
+            viewModelScope.launch { repo.setVoiceEnabled(nextVal) }
+        }
     }
 
     fun onToggleTabletopFlip() {
-        _uiState.update { it.copy(tabletopFlip = !it.tabletopFlip) }
+        val nextVal = !_uiState.value.tabletopFlip
+        _uiState.update { it.copy(tabletopFlip = nextVal) }
+        if (botProfile == null) {
+            settingsRepository?.let { repo ->
+                viewModelScope.launch { repo.setTabletopFlipDefault(nextVal) }
+            }
+        }
     }
 
     fun onCycleCaptureAnimationMode() {
-        _uiState.update {
-            val next = when (it.captureAnimationMode) {
-                CaptureAnimationMode.ALWAYS -> CaptureAnimationMode.MAJOR_PIECES_ONLY
-                CaptureAnimationMode.MAJOR_PIECES_ONLY -> CaptureAnimationMode.OFF
-                CaptureAnimationMode.OFF -> CaptureAnimationMode.ALWAYS
-            }
-            it.copy(captureAnimationMode = next)
+        val next = when (_uiState.value.captureAnimationMode) {
+            CaptureAnimationMode.ALWAYS -> CaptureAnimationMode.MAJOR_PIECES_ONLY
+            CaptureAnimationMode.MAJOR_PIECES_ONLY -> CaptureAnimationMode.OFF
+            CaptureAnimationMode.OFF -> CaptureAnimationMode.ALWAYS
+        }
+        _uiState.update { it.copy(captureAnimationMode = next) }
+        settingsRepository?.let { repo ->
+            viewModelScope.launch { repo.setCaptureAnimationMode(next) }
         }
     }
 
@@ -389,7 +432,20 @@ class ChessBoardViewModel(
         positionCounts[key] = (positionCounts[key] ?: 0) + 1
 
         val nextStatus = StandardChessEngine.evaluateStatus(nextBoard, positionCounts)
-        val summary = if (isGameOver(nextStatus)) GameSummaryAnalyzer.analyze(moveHistory) else null
+        val summary = if (isGameOver(nextStatus)) {
+            GameSummaryAnalyzer.analyze(moveHistory).also { analyzed ->
+                progressRepository?.saveCompletedGame(
+                    modeLabel = botProfile?.name ?: "Pass & Play",
+                    botId = botProfile?.id,
+                    outcomeLabel = nextStatus.toString(),
+                    totalPlies = analyzed.totalPlies,
+                    turningPointHeadline = analyzed.turningPoint?.headline,
+                    pgnMoves = moveHistory.joinToString(" ") { it.move.toUci() },
+                )
+            }
+        } else {
+            null
+        }
         val nextWhiteCaptured = if (capturedPiece != null && capturedPiece.color == PieceColor.BLACK) {
             current.whiteCaptured + capturedPiece.type
         } else {

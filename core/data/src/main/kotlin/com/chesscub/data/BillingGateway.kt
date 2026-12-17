@@ -1,5 +1,8 @@
 package com.chesscub.data
 
+import android.app.Activity
+import kotlinx.coroutines.flow.StateFlow
+
 object ProductIds {
     const val KINGDOM_PASS_LIFETIME = "kingdom_pass_lifetime"
 }
@@ -11,24 +14,9 @@ sealed interface PurchaseOutcome {
     data class Error(val message: String) : PurchaseOutcome
 }
 
-/**
- * Billing abstraction wrapping Google Play Billing Library 9.x `kingdom_pass_lifetime`.
- * Swap [LocalPlayBillingPreview] for the live BillingClient implementation once Play Console
- * product IDs and signing keys are configured.
- */
 interface BillingGateway {
-    suspend fun launchKingdomPassPurchase(): PurchaseOutcome
+    val localizedPrice: StateFlow<String?>
+    suspend fun refreshProductDetails()
+    suspend fun launchKingdomPassPurchase(activity: Activity?): PurchaseOutcome
     suspend fun restorePurchases(): Boolean
-}
-
-class LocalPlayBillingPreview(
-    private val progressRepo: AcademyProgressRepository,
-) : BillingGateway {
-    override suspend fun launchKingdomPassPurchase(): PurchaseOutcome {
-        progressRepo.setKingdomPassUnlocked(true)
-        return PurchaseOutcome.Purchased
-    }
-
-    override suspend fun restorePurchases(): Boolean =
-        progressRepo.progress.value.kingdomPassUnlocked
 }

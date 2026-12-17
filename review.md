@@ -167,3 +167,77 @@ The release artifact is currently unsigned, and the Android instrumented test su
 4. Audio lifecycle ownership
 5. Repair and expand tests
 6. Release signing, device testing, and lint cleanup
+
+## Second review — December 17, 2026
+
+### Improvements confirmed
+
+The follow-up changes successfully addressed several earlier findings:
+
+- Academy and bot paid-content checks were added in navigation and UI.
+- Bot moves now use a generation counter and expected position key to avoid stale asynchronous moves.
+- Audio ownership moved to `ChessCubApplication` instead of creating managers per destination.
+- The threefold repetition position-key handling was improved and regression coverage was added.
+- The stale Android home-screen test was repaired.
+- The weak `MainScreenViewModel` tests now cover success and error states.
+- Character-specific capture sounds and castling audio were added.
+
+Verification remains green:
+
+```text
+./gradlew test lintDebug :app:assembleRelease --no-daemon
+```
+
+### Remaining release blockers
+
+#### 1. Live billing is still not implemented
+
+Production navigation still constructs `LocalPlayBillingPreview`, and that class grants the entitlement immediately. The app can therefore unlock Kingdom Pass without a Google Play purchase.
+
+Implement and wire a real `BillingClient` before release. The current fake gateway must be debug-only, and product pricing should come from Play rather than hardcoded text. Add purchase acknowledgement, pending-purchase handling, restore/query-on-startup, and entitlement verification.
+
+#### 2. The parental gate is not attached to the billing operation itself
+
+Normal entry points use the gate, but `KingdomPassScreen` accepts a `BillingGateway` and can invoke purchase directly. Make the purchase-capable route require a verified parent session or put the gate inside the purchase flow so every path is protected.
+
+#### 3. Local entitlement must not be trusted after backup/restore
+
+`allowBackup="true"` is enabled, but `backup_rules.xml` and `data_extraction_rules.xml` are not referenced in the manifest and do not exclude the local entitlement. A backed-up `kingdom_pass_unlocked=true` could be restored to another device.
+
+Use explicit backup/data-extraction rules and exclude entitlement authority, or better, treat Google Play purchase state as the only source of truth and use local state only as a cache.
+
+#### 4. Release signing remains unconfigured
+
+The release build succeeds, but the generated release artifact is still unsigned. Add secure signing configuration and CI validation.
+
+### New correctness issues
+
+#### 5. Undo and New Game do not stop active capture audio
+
+`onCaptureAnimationFinished()` stops the active stream, but `onUndo()` and `onNewGame()` clear `activeCaptureEvent` without stopping its stream. A skipped/reset capture can continue playing after the overlay disappears.
+
+Centralize capture cancellation, for example with `stopActiveCaptureAudio()`, and call it from every state transition that clears the event.
+
+#### 6. Remove the always-true condition warning
+
+The release compile reports an always-true condition in `ChessBoardViewModel.kt` around the capture sound selection. `shouldShowCaptureTheatre` already implies that both `capturedPiece` and `attackingPiece` are non-null, so simplify the branch and let Kotlin smart-cast the values.
+
+#### 7. Application audio cleanup relies on `onTerminate()`
+
+`ChessCubApplication` releases audio from `onTerminate()`, which is not called for normal production Android process shutdown. The app-level manager is a good ownership improvement, but cleanup should use an explicit lifecycle-aware owner or tolerate process teardown without relying on `onTerminate()`.
+
+### Remaining quality work
+
+- The project still uses `SharedPreferences` rather than the planned DataStore/Room architecture.
+- `KingdomPassScreen` displays the product ID in the purchase button instead of a localized Play price.
+- Lint still reports modifier ordering, unused backup resources, launcher icon problems, and dependency-update warnings.
+- The instrumented UI test was repaired but has not been run on a connected device in this review.
+- The release artifact should be tested on real small-phone, tablet, foldable, TalkBack, offline, and process-death scenarios.
+
+### Recommended next order
+
+1. Implement real billing and make entitlement authoritative from Play.
+2. Wire backup/data-extraction rules and protect entitlement state.
+3. Fix capture-audio cancellation and the compiler warning.
+4. Configure signing and run instrumented/device tests.
+5. Migrate persistence to DataStore/Room and clean remaining lint warnings.

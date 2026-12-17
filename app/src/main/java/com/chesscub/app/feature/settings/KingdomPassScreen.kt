@@ -1,5 +1,8 @@
 package com.chesscub.app.feature.settings
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,12 +59,18 @@ fun KingdomPassScreen(
     modifier: Modifier = Modifier,
 ) {
     val progress by progressRepo.progress.collectAsStateWithLifecycle()
+    val localizedPrice by billingGateway.localizedPrice.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     val isDebuggable = remember(context) {
         (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     }
     val scope = rememberCoroutineScope()
     var statusBanner by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        billingGateway.refreshProductDetails()
+    }
 
     Column(
         modifier = modifier
@@ -112,7 +122,11 @@ fun KingdomPassScreen(
                             color = if (progress.kingdomPassUnlocked) SafeEmerald.copy(alpha = 0.2f) else SunnyGold.copy(alpha = 0.25f),
                         ) {
                             Text(
-                                text = if (progress.kingdomPassUnlocked) "UNLOCKED" else "₹249 / \$7.99",
+                                text = if (progress.kingdomPassUnlocked) {
+                                    "UNLOCKED"
+                                } else {
+                                    localizedPrice ?: "₹249 / \$7.99"
+                                },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -139,7 +153,7 @@ fun KingdomPassScreen(
                         Button(
                             onClick = {
                                 scope.launch {
-                                    when (val result = billingGateway.launchKingdomPassPurchase()) {
+                                    when (val result = billingGateway.launchKingdomPassPurchase(activity)) {
                                         PurchaseOutcome.Purchased -> statusBanner = "Kingdom Pass unlocked! Thank you!"
                                         PurchaseOutcome.Pending -> statusBanner = "Purchase pending confirmation."
                                         PurchaseOutcome.Cancelled -> statusBanner = "Purchase cancelled."
@@ -150,7 +164,19 @@ fun KingdomPassScreen(
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(14.dp),
                         ) {
-                            Text("Unlock Kingdom Pass (${ProductIds.KINGDOM_PASS_LIFETIME})", fontWeight = FontWeight.Bold)
+                            Text("Unlock Kingdom Pass (${localizedPrice ?: ProductIds.KINGDOM_PASS_LIFETIME})", fontWeight = FontWeight.Bold)
+                        }
+                        if (isDebuggable) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    progressRepo.setKingdomPassUnlocked(true)
+                                    statusBanner = "Dev Preview: Kingdom Pass unlocked locally."
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Unlock Pass (Dev Preview)")
+                            }
                         }
                     } else if (isDebuggable) {
                         OutlinedButton(
@@ -214,4 +240,10 @@ fun KingdomPassScreen(
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

@@ -65,7 +65,6 @@ import com.chesscub.app.feature.bots.BotSetupScreen
 import com.chesscub.app.feature.settings.KingdomPassScreen
 import com.chesscub.app.feature.settings.ParentalGateDialog
 import com.chesscub.app.ui.main.MainScreen
-import com.chesscub.data.LocalPlayBillingPreview
 import com.chesscub.engine.CubAcademyCurriculum
 import com.chesscub.engine.PieceColor
 import com.chesscub.engine.ai.BotPlayStyle
@@ -95,7 +94,11 @@ fun MainNavigation() {
                 }
                 entry<PassAndPlay> {
                     val boardViewModel: ChessBoardViewModel = viewModel(key = "pass_and_play") {
-                        ChessBoardViewModel(audio = app.audioManager)
+                        ChessBoardViewModel(
+                            audio = app.audioManager,
+                            settingsRepository = app.settingsRepository,
+                            progressRepository = app.progressRepository,
+                        )
                     }
                     ChessBoardRoute(
                         viewModel = boardViewModel,
@@ -132,10 +135,9 @@ fun MainNavigation() {
                     val baseBot = BotRoster.ALL_BOTS.firstOrNull { it.id == key.botId } ?: BotRoster.SLEEPY_TURTLE
                     val allowed = (baseBot.isFree && !key.useCustomLab) || progress.kingdomPassUnlocked
                     if (!allowed) {
-                        val billing = remember(app.progressRepository) { LocalPlayBillingPreview(app.progressRepository) }
                         KingdomPassScreen(
                             progressRepo = app.progressRepository,
-                            billingGateway = billing,
+                            billingGateway = app.billingGateway,
                             onBackClick = { backStack.removeLastOrNull() },
                         )
                     } else {
@@ -159,6 +161,8 @@ fun MainNavigation() {
                                 botProfile = effectiveBot,
                                 humanColor = humanColor,
                                 handicap = handicap,
+                                settingsRepository = app.settingsRepository,
+                                progressRepository = app.progressRepository,
                             )
                         }
                         ChessBoardRoute(
@@ -181,10 +185,9 @@ fun MainNavigation() {
                     val world = CubAcademyCurriculum.worlds.firstOrNull { it.id == questDef?.world }
                     val allowed = world?.isFree == true || progress.kingdomPassUnlocked
                     if (!allowed) {
-                        val billing = remember(app.progressRepository) { LocalPlayBillingPreview(app.progressRepository) }
                         KingdomPassScreen(
                             progressRepo = app.progressRepository,
-                            billingGateway = billing,
+                            billingGateway = app.billingGateway,
                             onBackClick = { backStack.removeLastOrNull() },
                         )
                     } else {
@@ -216,10 +219,9 @@ fun MainNavigation() {
                     )
                 }
                 entry<KingdomPass> {
-                    val billing = remember(app.progressRepository) { LocalPlayBillingPreview(app.progressRepository) }
                     KingdomPassScreen(
                         progressRepo = app.progressRepository,
-                        billingGateway = billing,
+                        billingGateway = app.billingGateway,
                         onBackClick = { backStack.removeLastOrNull() },
                     )
                 }
