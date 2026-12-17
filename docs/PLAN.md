@@ -122,13 +122,16 @@ chess-cub/
   6. **King (Lion):** Friendly royal roar / gentle paw-boop.
 
 ### 3.4 "Cub Academy" Curriculum (`:core:engine` + `feature/academy`)
-6 progressive worlds, 6–8 bite-sized levels each (~40 handcrafted interactive levels):
-1. **World 1 — The Tiny Soldiers (Pawns)** *(Free)*: 1–2 step moves on 4×4 boards, diagonal captures, promotion.
+6 progressive worlds, 6–8 bite-sized levels each (~40 handcrafted interactive levels), plus an interactive **Board Setup** activity:
+1. **World 1 — The Tiny Soldiers (Pawns) & Board Basics** *(Free)*: Interactive "Light square on the right!" & "Queen on her own color!" board setup puzzle, 1–2 step pawn moves on 4×4 boards, diagonal captures, promotion.
 2. **World 2 — The Friendly Elephants (Rooks)** *(Free)*: Straight-line dashes, star collection, Visual Safety Coach intro.
 3. **World 3 — The Garden Sliders (Bishops)** *(Kingdom Pass)*: Diagonal paths, light vs. dark squares.
 4. **World 4 — The Jumping Horses (Knights)** *(Kingdom Pass)*: "Two steps + one turn!", hopping over fences on 5×5 boards.
 5. **World 5 — The Royal Family (Queen & King)** *(Kingdom Pass)*: Queen's moves, escaping Check, first Checkmates on 6×6 boards.
-6. **World 6 — Secret Moves & Full Kingdom** *(Kingdom Pass)*: Castling, En Passant, graduating to 8×8 Chess.
+6. **World 6 — Secret Moves & Full Kingdom** *(Kingdom Pass)*:
+   - **Castling ("King & Elephant's Cozy Swap"):** Interactive walkthrough of Kingside & Queenside castling, plus when castling is *not* allowed (moving through check or after King/Rook has moved).
+   - **En Passant ("Sneaky Side-Step"):** Step-by-step puzzle showing when a Pawn can capture an enemy Pawn that just double-stepped beside it—and why it only works on the very next turn.
+   - **Full 8×8 Board Setup & Graduation:** Placing all pieces on an empty 8×8 board and playing a full starter match!
 
 ---
 
