@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -252,51 +253,75 @@ private fun TopActionBar(
         CaptureAnimationMode.MAJOR_PIECES_ONLY -> "FX: Major"
         CaptureAnimationMode.OFF -> "FX: Off"
     }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onBackClick != null) {
-                TextButton(onClick = onBackClick) {
-                    Text("Home", fontWeight = FontWeight.SemiBold)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                if (onBackClick != null) {
+                    TextButton(
+                        onClick = onBackClick,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Text("Home", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
                 }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+
+            TextButton(
+                onClick = onNewGame,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.testTag("btn_new_game"),
+            ) {
+                Text("Reset", fontSize = 12.sp, maxLines = 1)
+            }
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilledTonalButton(
                 onClick = onUndo,
                 enabled = canUndo,
-                modifier = Modifier.testTag("btn_undo"),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f).testTag("btn_undo"),
             ) {
-                Text("Undo", fontSize = 11.sp)
+                Text("Undo", fontSize = 12.sp, maxLines = 1)
             }
             FilledTonalButton(
                 onClick = onHint,
-                modifier = Modifier.testTag("btn_hint"),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f).testTag("btn_hint"),
             ) {
-                Text("Hint", fontSize = 11.sp)
+                Text("Hint", fontSize = 12.sp, maxLines = 1)
             }
-            TextButton(onClick = onCycleCaptureMode, modifier = Modifier.testTag("btn_fx_mode")) {
-                Text(fxLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            FilledTonalButton(
+                onClick = onCycleCaptureMode,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1.15f).testTag("btn_fx_mode"),
+            ) {
+                Text(fxLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
-            TextButton(onClick = onToggleSound) {
-                Text(if (soundEnabled) "SFX" else "Mute", fontSize = 11.sp)
-            }
-            TextButton(onClick = onNewGame, modifier = Modifier.testTag("btn_new_game")) {
-                Text("Reset", fontSize = 11.sp)
+            FilledTonalButton(
+                onClick = onToggleSound,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.weight(0.95f),
+            ) {
+                Text(if (soundEnabled) "SFX On" else "Muted", fontSize = 11.sp, maxLines = 1)
             }
         }
     }
