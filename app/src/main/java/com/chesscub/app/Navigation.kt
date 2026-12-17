@@ -6,6 +6,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,8 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -257,11 +261,12 @@ private fun LoadingSplashOverlay(
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(22.dp),
+                        .height(34.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
-                    val thumbPx = with(LocalDensity.current) { 26.dp.toPx() }
+                    val thumbDp = 32.dp
+                    val thumbPx = with(LocalDensity.current) { thumbDp.toPx() }
 
                     // Track
                     Surface(
@@ -287,8 +292,8 @@ private fun LoadingSplashOverlay(
                         }
                     }
 
-                    // Moving golden paw/orb thumb
-                    Surface(
+                    // Moving cute golden Cub Paw thumb (drawn on top of track)
+                    Canvas(
                         modifier = Modifier
                             .offset {
                                 IntOffset(
@@ -296,12 +301,44 @@ private fun LoadingSplashOverlay(
                                     y = 0,
                                 )
                             }
-                            .size(26.dp),
-                        shape = CircleShape,
-                        color = Color(0xFFF5B800),
-                        border = BorderStroke(2.dp, Color(0xFF5A3818)),
-                        shadowElevation = 4.dp,
-                    ) {}
+                            .size(thumbDp),
+                    ) {
+                        val w = size.width
+                        val h = size.height
+                        val pawGold = Color(0xFFFFCA3A)
+                        val pawPad = Color(0xFFD9822B)
+                        val pawOutline = Color(0xFF5A3818)
+                        val sw = 2.5f
+
+                        // 4 cute little toe beans
+                        val toes = listOf(
+                            Offset(w * 0.24f, h * 0.36f) to Size(w * 0.16f, h * 0.20f),
+                            Offset(w * 0.41f, h * 0.22f) to Size(w * 0.16f, h * 0.21f),
+                            Offset(w * 0.59f, h * 0.22f) to Size(w * 0.16f, h * 0.21f),
+                            Offset(w * 0.76f, h * 0.36f) to Size(w * 0.16f, h * 0.20f),
+                        )
+                        for ((center, sz) in toes) {
+                            val topLeft = Offset(center.x - sz.width / 2f, center.y - sz.height / 2f)
+                            drawOval(pawGold, topLeft, sz)
+                            drawOval(pawOutline, topLeft, sz, style = Stroke(sw))
+                            drawOval(
+                                pawPad,
+                                Offset(topLeft.x + sz.width * 0.25f, topLeft.y + sz.height * 0.28f),
+                                Size(sz.width * 0.5f, sz.height * 0.48f),
+                            )
+                        }
+
+                        // Main paw cushion
+                        val mainTopLeft = Offset(w * 0.24f, h * 0.44f)
+                        val mainSize = Size(w * 0.52f, h * 0.40f)
+                        drawOval(pawGold, mainTopLeft, mainSize)
+                        drawOval(pawOutline, mainTopLeft, mainSize, style = Stroke(sw))
+                        drawOval(
+                            pawPad,
+                            Offset(w * 0.35f, h * 0.54f),
+                            Size(w * 0.30f, h * 0.22f),
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
