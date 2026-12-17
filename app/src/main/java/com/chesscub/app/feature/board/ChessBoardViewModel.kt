@@ -95,6 +95,7 @@ class ChessBoardViewModel(
             board = initialBoard,
             botName = botProfile?.name,
             humanColor = humanColor,
+            tabletopFlip = botProfile == null,
             coachMessage = if (botProfile != null && humanColor == PieceColor.BLACK) {
                 "${botProfile.name} is making the first move..."
             } else {
