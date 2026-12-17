@@ -140,12 +140,12 @@ chess-cub/
   - Full 8×8 Play vs. **Sleepy Turtle** & **Curious Squirrel**
   - **2-Player Pass-and-Play** with Visual Safety Coach
   - 1 Storybook Kingdom Theme + Core Capture Animations
-- **Kingdom Pass (One-Time Lifetime Unlock — Behind Parental Gate):**
-  - **Pricing:** ₹249 (India PPP) / $4.99–$6.99 (US/EU/Global) — *"Pay once, play forever. No ads, no subscriptions."*
-  - **Unlocks:** Cub Academy **Worlds 3–6**, all **5 Animal Bots**, **Custom Bot Lab** (sliders, handicaps, saved bots), and all Kingdom Board/Piece Themes & Bonus Animations.
-- **Post-Launch Growth Levers (v1.2+):**
+- **Kingdom Pass (Core One-Time Lifetime Unlock — Behind Parental Gate):**
+  - **Pricing:** ₹249–₹299 (India PPP) / **$7.99–$9.99** (Tier-1: US/UK/EU) — *"Pay once, play forever. No ads, no subscriptions."* Positioned against \$59/year kids chess subscriptions, a one-time \$7.99–\$9.99 unlock remains a clear bargain for Western parents while nearly doubling net take-home per sale.
+  - **Unlocks:** Cub Academy **Worlds 3–6**, all **5 Animal Bots**, **Custom Bot Lab** (sliders, handicaps, saved bots), and core Kingdom Board/Piece Themes & Capture Animations.
+- **Post-v1.0 Upsell & Growth Levers (v1.2+):**
+  - **Optional Theme & Animation Packs (₹149 / \$2.99 each):** *Dino Kingdom*, *Space Cadets*, *Royal Chaturanga Classics* — lets happiest buyers support a second or third time without ever forcing a subscription.
   - **Google Play Pass:** Apply for inclusion post-launch (high-leverage organic discovery among parents; zero-ads architecture already qualifies).
-  - **Optional Cosmetic/Animation Packs:** *Dino Kingdom*, *Space Cadets*, *Royal Chaturanga Classics*.
   - **Classroom / Family Profiles:** Multi-profile local progress tracking on shared tablets.
 
 ### 4.2 Google Play Families Policy & Compliance Checklist
