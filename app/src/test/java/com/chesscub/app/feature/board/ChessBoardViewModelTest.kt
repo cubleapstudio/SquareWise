@@ -7,11 +7,20 @@ import com.chesscub.engine.GameStatus
 import com.chesscub.engine.PieceColor
 import com.chesscub.engine.PieceType
 import com.chesscub.engine.Square
+import com.chesscub.engine.ai.BotRoster
+import com.chesscub.engine.ai.PieceHandicap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 private class RecordingAudioFeedback : BoardAudioFeedback {
@@ -32,7 +41,20 @@ private class RecordingAudioFeedback : BoardAudioFeedback {
     override fun release() = Unit
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ChessBoardViewModelTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
 
     @Test
     fun `tap to select and move updates board, plays sound, and supports undo`() {
@@ -111,5 +133,31 @@ class ChessBoardViewModelTest {
         vm.onDragMove(Square.fromAlgebraic("d7"), Square.fromAlgebraic("d5"))
         vm.onDragMove(Square.fromAlgebraic("e4"), Square.fromAlgebraic("d5"))
         assertNull(vm.uiState.value.activeCaptureEvent)
+    }
+
+    @Test
+    fun `playing against bot triggers automatic bot reply and undo reverts two plies`() {
+        val instantTurtle = BotRoster.SLEEPY_TURTLE.copy(thinkDelayMs = 0L)
+        val vm = ChessBoardViewModel(
+            audio = RecordingAudioFeedback(),
+            botProfile = instantTurtle,
+            humanColor = PieceColor.WHITE,
+            handicap = PieceHandicap.BOT_NO_QUEEN,
+            aiDispatcher = testDispatcher,
+        )
+
+        // Verify handicap applied
+        assertNull(vm.uiState.value.board[Square.fromAlgebraic("d8")])
+
+        // Player plays e2 -> e4
+        vm.onDragMove(Square.fromAlgebraic("e2"), Square.fromAlgebraic("e4"))
+        // Bot should reply automatically, bringing moveCount to 2 and turn back to WHITE
+        assertEquals(2, vm.uiState.value.moveCount)
+        assertEquals(PieceColor.WHITE, vm.uiState.value.board.sideToMove)
+
+        // Undo should revert both plies back to moveCount 0
+        vm.onUndo()
+        assertEquals(0, vm.uiState.value.moveCount)
+        assertEquals(PieceColor.WHITE, vm.uiState.value.board.sideToMove)
     }
 }

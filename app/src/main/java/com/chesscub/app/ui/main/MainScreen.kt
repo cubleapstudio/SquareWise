@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
+import com.chesscub.app.BotSetup
 import com.chesscub.app.PassAndPlay
 import com.chesscub.app.data.DefaultDataRepository
 import com.chesscub.app.feature.board.ChessPieceArt
@@ -43,6 +45,7 @@ fun MainScreen(
 ) {
     ChessCubHomeContent(
         onPlayPassAndPlay = { onItemClick(PassAndPlay) },
+        onPlayVsBot = { onItemClick(BotSetup) },
         modifier = modifier,
     )
 }
@@ -50,6 +53,7 @@ fun MainScreen(
 @Composable
 internal fun ChessCubHomeContent(
     onPlayPassAndPlay: () -> Unit,
+    onPlayVsBot: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -92,29 +96,38 @@ internal fun ChessCubHomeContent(
         Spacer(modifier = Modifier.height(28.dp))
 
         Button(
-            onClick = onPlayPassAndPlay,
+            onClick = onPlayVsBot,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(60.dp)
-                .testTag("btn_pass_and_play"),
+                .testTag("btn_play_vs_bot"),
             shape = RoundedCornerShape(18.dp),
         ) {
             Text(
-                text = "Play Pass & Play (2 Players)",
+                text = "Play vs. Animal Bots",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
         }
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        FilledTonalButton(
+            onClick = onPlayPassAndPlay,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .testTag("btn_pass_and_play"),
+            shape = RoundedCornerShape(18.dp),
+        ) {
+            Text(
+                text = "Pass & Play (2 Players)",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
         Spacer(modifier = Modifier.height(14.dp))
-
-        ModePreviewCard(
-            title = "Play vs. Animal Bots",
-            subtitle = "Coming in Phase 3: Sleepy Turtle to Wise Owl + Custom Lab",
-            piece = Piece(PieceColor.BLACK, PieceType.ROOK),
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
 
         ModePreviewCard(
             title = "Cub Academy Quests",

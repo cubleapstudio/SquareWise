@@ -137,6 +137,7 @@ fun ChessBoardScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             TopActionBar(
+                title = state.botName?.let { "Vs. $it" } ?: "Pass & Play",
                 canUndo = state.canUndo,
                 soundEnabled = state.soundEnabled,
                 captureMode = state.captureAnimationMode,
@@ -150,8 +151,19 @@ fun ChessBoardScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
+            val blackLabel = when {
+                state.botName != null && state.humanColor == PieceColor.WHITE -> state.botName
+                state.botName != null && state.humanColor == PieceColor.BLACK -> "You (Midnight)"
+                else -> "Midnight Team"
+            }
+            val whiteLabel = when {
+                state.botName != null && state.humanColor == PieceColor.BLACK -> state.botName
+                state.botName != null && state.humanColor == PieceColor.WHITE -> "You (Ivory)"
+                else -> "Ivory Team"
+            }
+
             PlayerBanner(
-                label = "Midnight Team",
+                label = blackLabel,
                 color = PieceColor.BLACK,
                 isActiveTurn = state.board.sideToMove == PieceColor.BLACK,
                 capturedPieces = state.blackCaptured,
@@ -179,7 +191,7 @@ fun ChessBoardScreen(
             Spacer(modifier = Modifier.height(6.dp))
 
             PlayerBanner(
-                label = "Ivory Team",
+                label = whiteLabel,
                 color = PieceColor.WHITE,
                 isActiveTurn = state.board.sideToMove == PieceColor.WHITE,
                 capturedPieces = state.whiteCaptured,
@@ -222,6 +234,7 @@ fun ChessBoardScreen(
 
 @Composable
 private fun TopActionBar(
+    title: String,
     canUndo: Boolean,
     soundEnabled: Boolean,
     captureMode: CaptureAnimationMode,
@@ -249,9 +262,11 @@ private fun TopActionBar(
                 }
             }
             Text(
-                text = "Pass & Play",
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 

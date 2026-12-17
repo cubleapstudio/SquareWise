@@ -6,3 +6,16 @@ import kotlinx.serialization.Serializable
 @Serializable data object Main : NavKey
 
 @Serializable data object PassAndPlay : NavKey
+
+@Serializable data object BotSetup : NavKey
+
+@Serializable
+data class PlayVsBot(
+    val botId: String,
+    val humanColorName: String,
+    val handicapName: String,
+    val useCustomLab: Boolean,
+    val customDepth: Int,
+    val customBlunder: Float,
+    val customStyleName: String,
+) : NavKey

@@ -1,6 +1,7 @@
 package com.chesscub.app.feature.board
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.chesscub.app.audio.BoardAudioFeedback
 import com.chesscub.app.audio.NoOpBoardAudioFeedback
 import com.chesscub.app.audio.SoundEffect
@@ -16,10 +17,19 @@ import com.chesscub.engine.PieceType
 import com.chesscub.engine.SafetyCoach
 import com.chesscub.engine.Square
 import com.chesscub.engine.StandardChessEngine
+import com.chesscub.engine.ai.BotProfile
+import com.chesscub.engine.ai.ChessAiEngine
+import com.chesscub.engine.ai.PieceHandicap
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class BoardUiState(
     val board: ChessBoard = ChessBoard.standard(),
@@ -39,10 +49,16 @@ data class BoardUiState(
     val voiceEnabled: Boolean = false,
     val canUndo: Boolean = false,
     val moveCount: Int = 0,
+    val botName: String? = null,
+    val humanColor: PieceColor = PieceColor.WHITE,
+    val isBotThinking: Boolean = false,
     val coachMessage: String = "Tap any Ivory piece to see where it can go!",
 ) {
     val activeTrainingWheels: Boolean
         get() = if (board.sideToMove == PieceColor.WHITE) whiteTrainingWheels else blackTrainingWheels
+
+    val isHumanTurn: Boolean
+        get() = botName == null || (board.sideToMove == humanColor && !isBotThinking)
 }
 
 private data class GameSnapshot(
@@ -57,20 +73,45 @@ private data class GameSnapshot(
 
 class ChessBoardViewModel(
     private val audio: BoardAudioFeedback = NoOpBoardAudioFeedback,
+    private val botProfile: BotProfile? = null,
+    private val humanColor: PieceColor = PieceColor.WHITE,
+    private val handicap: PieceHandicap = PieceHandicap.NONE,
+    private val aiDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(BoardUiState())
+    private val initialBoard = if (botProfile != null) {
+        handicap.applyToStandardBoard(humanColor)
+    } else {
+        ChessBoard.standard()
+    }
+
+    private val _uiState = MutableStateFlow(
+        BoardUiState(
+            board = initialBoard,
+            botName = botProfile?.name,
+            humanColor = humanColor,
+            coachMessage = if (botProfile != null && humanColor == PieceColor.BLACK) {
+                "${botProfile.name} is making the first move..."
+            } else {
+                "Tap any piece to see where it can go!"
+            },
+        ),
+    )
     val uiState: StateFlow<BoardUiState> = _uiState.asStateFlow()
 
     private val undoStack = ArrayDeque<GameSnapshot>()
+    private var botJob: Job? = null
     private var positionCounts = mutableMapOf<String, Int>().apply {
-        val startKey = ChessBoard.standard().toPositionKey()
-        put(startKey, 1)
+        put(initialBoard.toPositionKey(), 1)
+    }
+
+    init {
+        maybeTriggerBotTurn()
     }
 
     fun onSquareTapped(square: Square) {
         val current = _uiState.value
-        if (current.pendingPromotion != null || isGameOver(current.status)) return
+        if (!current.isHumanTurn || current.pendingPromotion != null || isGameOver(current.status)) return
 
         val selected = current.selectedSquare
         val hintInfo = current.legalMovesForSelected[square]
@@ -97,7 +138,7 @@ class ChessBoardViewModel(
 
     fun onDragMove(from: Square, to: Square) {
         val current = _uiState.value
-        if (current.pendingPromotion != null || isGameOver(current.status)) return
+        if (!current.isHumanTurn || current.pendingPromotion != null || isGameOver(current.status)) return
         val piece = current.board[from] ?: return
         if (piece.color != current.board.sideToMove) return
 
@@ -124,7 +165,13 @@ class ChessBoardViewModel(
     }
 
     fun onUndo() {
-        val prev = undoStack.removeLastOrNull() ?: return
+        botJob?.cancel()
+        var prev = undoStack.removeLastOrNull() ?: return
+        if (botProfile != null) {
+            while (prev.board.sideToMove != humanColor && undoStack.isNotEmpty()) {
+                prev = undoStack.removeLastOrNull() ?: break
+            }
+        }
         positionCounts = prev.positionCounts.toMutableMap()
         _uiState.update {
             it.copy(
@@ -135,6 +182,8 @@ class ChessBoardViewModel(
                 hintedMove = null,
                 lastMove = prev.lastMove,
                 pendingPromotion = null,
+                activeCaptureEvent = null,
+                isBotThinking = false,
                 whiteCaptured = prev.whiteCaptured,
                 blackCaptured = prev.blackCaptured,
                 canUndo = undoStack.isNotEmpty(),
@@ -216,8 +265,13 @@ class ChessBoardViewModel(
     }
 
     fun onNewGame() {
+        botJob?.cancel()
         undoStack.clear()
-        val start = ChessBoard.standard()
+        val start = if (botProfile != null) {
+            handicap.applyToStandardBoard(humanColor)
+        } else {
+            ChessBoard.standard()
+        }
         positionCounts = mutableMapOf(start.toPositionKey() to 1)
         _uiState.update {
             BoardUiState(
@@ -227,8 +281,11 @@ class ChessBoardViewModel(
                 blackTrainingWheels = it.blackTrainingWheels,
                 soundEnabled = it.soundEnabled,
                 voiceEnabled = it.voiceEnabled,
+                botName = botProfile?.name,
+                humanColor = humanColor,
             )
         }
+        maybeTriggerBotTurn()
     }
 
     private fun selectSquare(square: Square) {
@@ -383,6 +440,38 @@ class ChessBoardViewModel(
                 coachMessage = coachMsg,
             )
         }
+        maybeTriggerBotTurn()
+    }
+
+    private fun maybeTriggerBotTurn() {
+        val bot = botProfile ?: return
+        val current = _uiState.value
+        if (current.board.sideToMove == humanColor || isGameOver(current.status)) return
+
+        botJob?.cancel()
+        botJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isBotThinking = true,
+                    coachMessage = "${bot.name} is thinking...",
+                )
+            }
+            if (bot.thinkDelayMs > 0L) {
+                delay(bot.thinkDelayMs)
+            }
+            val boardSnapshot = _uiState.value.board
+            val botMove = withContext(aiDispatcher) {
+                ChessAiEngine.chooseMove(boardSnapshot, bot)
+            }
+            // Wait politely if player's capture animation is still playing
+            while (_uiState.value.activeCaptureEvent != null) {
+                delay(80L)
+            }
+            _uiState.update { it.copy(isBotThinking = false) }
+            if (botMove != null && !isGameOver(_uiState.value.status)) {
+                executeMove(botMove)
+            }
+        }
     }
 
     private fun isGameOver(status: GameStatus): Boolean = when (status) {
@@ -392,6 +481,7 @@ class ChessBoardViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        botJob?.cancel()
         audio.release()
     }
 }
