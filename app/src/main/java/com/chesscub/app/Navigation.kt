@@ -1,15 +1,32 @@
 package com.chesscub.app
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,11 +34,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -47,13 +72,6 @@ import kotlinx.coroutines.delay
 fun MainNavigation() {
     val backStack = rememberNavBackStack(Main)
     var showSplash by rememberSaveable { mutableStateOf(true) }
-
-    LaunchedEffect(showSplash) {
-        if (showSplash) {
-            delay(1650L)
-            showSplash = false
-        }
-    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         NavDisplay(
@@ -178,17 +196,123 @@ fun MainNavigation() {
             visible = showSplash,
             exit = fadeOut(animationSpec = tween(350)),
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.loading_splash),
-                contentDescription = "Chess Cub Loading Screen",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { showSplash = false },
-            )
+            LoadingSplashOverlay(onFinished = { showSplash = false })
+        }
+    }
+}
+
+@Composable
+private fun LoadingSplashOverlay(
+    onFinished: () -> Unit,
+) {
+    val progress = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 1650, easing = FastOutSlowInEasing),
+        )
+        delay(120L)
+        onFinished()
+    }
+
+    val p = progress.value
+    val statusText = when {
+        p < 0.40f -> "Loading... Preparing the Board"
+        p < 0.85f -> "Waking up the Elephants & Horses..."
+        else -> "Ready to Play!"
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onFinished,
+            ),
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.loading_splash),
+            contentDescription = "Chess Cub Loading Screen",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        // Real animated progress bar covering the bottom bar region
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0xCC1E2C15), Color(0xEE182410)),
+                    ),
+                )
+                .navigationBarsPadding()
+                .padding(horizontal = 36.dp, vertical = 28.dp),
+            color = Color.Transparent,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(22.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+                    val thumbPx = with(LocalDensity.current) { 26.dp.toPx() }
+
+                    // Track
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(14.dp),
+                        shape = RoundedCornerShape(99.dp),
+                        color = Color(0xFF3A2412),
+                        border = BorderStroke(2.dp, Color(0xFF8B5E34)),
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(p.coerceIn(0.04f, 1f))
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFF66BB33), Color(0xFF9BE14B)),
+                                        ),
+                                    ),
+                            )
+                        }
+                    }
+
+                    // Moving golden paw/orb thumb
+                    Surface(
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    x = ((widthPx - thumbPx) * p).toInt(),
+                                    y = 0,
+                                )
+                            }
+                            .size(26.dp),
+                        shape = CircleShape,
+                        color = Color(0xFFF5B800),
+                        border = BorderStroke(2.dp, Color(0xFF5A3818)),
+                        shadowElevation = 4.dp,
+                    ) {}
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = statusText,
+                    color = Color(0xFFFFF8E6),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }
