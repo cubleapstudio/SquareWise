@@ -25,3 +25,5 @@ data class PlayVsBot(
 @Serializable data class AcademyQuest(val questId: String) : NavKey
 
 @Serializable data object BoardSetupPuzzle : NavKey
+
+@Serializable data object KingdomPass : NavKey

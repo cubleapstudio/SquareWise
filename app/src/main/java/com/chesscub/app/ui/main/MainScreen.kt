@@ -18,7 +18,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,9 +34,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import com.chesscub.app.AcademyMap
 import com.chesscub.app.BotSetup
+import com.chesscub.app.KingdomPass
 import com.chesscub.app.PassAndPlay
 import com.chesscub.app.data.DefaultDataRepository
 import com.chesscub.app.feature.board.ChessPieceArt
+import com.chesscub.app.feature.settings.ParentalGateDialog
 import com.chesscub.app.theme.ChessCubTheme
 import com.chesscub.app.theme.SunnyGold
 import com.chesscub.engine.Piece
@@ -44,12 +51,25 @@ fun MainScreen(
     modifier: Modifier = Modifier,
     viewModel: MainScreenViewModel = viewModel { MainScreenViewModel(DefaultDataRepository()) },
 ) {
+    var showParentalGate by remember { mutableStateOf(false) }
+
     ChessCubHomeContent(
         onPlayPassAndPlay = { onItemClick(PassAndPlay) },
         onPlayVsBot = { onItemClick(BotSetup) },
         onOpenAcademy = { onItemClick(AcademyMap) },
+        onOpenParents = { showParentalGate = true },
         modifier = modifier,
     )
+
+    if (showParentalGate) {
+        ParentalGateDialog(
+            onPassed = {
+                showParentalGate = false
+                onItemClick(KingdomPass)
+            },
+            onDismiss = { showParentalGate = false },
+        )
+    }
 }
 
 @Composable
@@ -57,6 +77,7 @@ internal fun ChessCubHomeContent(
     onPlayPassAndPlay: () -> Unit,
     onPlayVsBot: () -> Unit = {},
     onOpenAcademy: () -> Unit = {},
+    onOpenParents: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -145,6 +166,15 @@ internal fun ChessCubHomeContent(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        TextButton(
+            onClick = onOpenParents,
+            modifier = Modifier.testTag("btn_parents_kingdom_pass"),
+        ) {
+            Text("Parents & Kingdom Pass", fontWeight = FontWeight.SemiBold)
         }
     }
 }

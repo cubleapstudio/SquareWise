@@ -33,8 +33,10 @@ import com.chesscub.app.feature.academy.BoardSetupPuzzleScreen
 import com.chesscub.app.feature.board.ChessBoardRoute
 import com.chesscub.app.feature.board.ChessBoardViewModel
 import com.chesscub.app.feature.bots.BotSetupScreen
+import com.chesscub.app.feature.settings.KingdomPassScreen
 import com.chesscub.app.ui.main.MainScreen
 import com.chesscub.data.AcademyProgressRepository
+import com.chesscub.data.LocalPlayBillingPreview
 import com.chesscub.engine.PieceColor
 import com.chesscub.engine.ai.BotPlayStyle
 import com.chesscub.engine.ai.BotRoster
@@ -156,6 +158,16 @@ fun MainNavigation() {
                     BoardSetupPuzzleScreen(
                         progressRepo = progressRepo,
                         audio = audioManager,
+                        onBackClick = { backStack.removeLastOrNull() },
+                    )
+                }
+                entry<KingdomPass> {
+                    val context = LocalContext.current
+                    val progressRepo = remember(context) { AcademyProgressRepository(context) }
+                    val billing = remember(progressRepo) { LocalPlayBillingPreview(progressRepo) }
+                    KingdomPassScreen(
+                        progressRepo = progressRepo,
+                        billingGateway = billing,
                         onBackClick = { backStack.removeLastOrNull() },
                     )
                 }
