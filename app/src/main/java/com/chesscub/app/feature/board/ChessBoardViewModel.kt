@@ -414,6 +414,7 @@ class ChessBoardViewModel(
                 capturedPiece != null && shouldShowCaptureTheatre && attackingPiece != null ->
                     audio.playSound(SoundEffect.forCaptureBy(attackingPiece.type))
                 capturedPiece != null -> audio.playSound(SoundEffect.CAPTURE)
+                move.isCastleKingside || move.isCastleQueenside -> audio.playSound(SoundEffect.CASTLE)
                 else -> audio.playSound(SoundEffect.MOVE)
             }
         } else {

@@ -167,6 +167,8 @@ fun AcademyQuestScreen(
                                                         audio.playSound(SoundEffect.forCaptureBy(attacker.type))
                                                     } else if (victim != null) {
                                                         audio.playSound(SoundEffect.CAPTURE)
+                                                    } else if (moveToHere.isCastleKingside || moveToHere.isCastleQueenside) {
+                                                        audio.playSound(SoundEffect.CASTLE)
                                                     } else if (next.outcome.name.startsWith("WON")) {
                                                         audio.playSound(SoundEffect.VICTORY)
                                                     } else {

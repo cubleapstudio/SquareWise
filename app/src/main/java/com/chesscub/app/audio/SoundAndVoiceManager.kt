@@ -18,6 +18,7 @@ import kotlin.math.sin
 enum class SoundEffect {
     MOVE,
     CAPTURE,
+    CASTLE,
     CHECK,
     VICTORY,
     OOPS,
@@ -128,6 +129,7 @@ class AndroidSoundAndVoiceManager(
         val specs = mapOf(
             SoundEffect.MOVE to synthesizeTone(freqStart = 320.0, freqEnd = 220.0, durationMs = 70),
             SoundEffect.CAPTURE to synthesizeTone(freqStart = 520.0, freqEnd = 280.0, durationMs = 150),
+            SoundEffect.CASTLE to synthesizeChime(freqs = doubleArrayOf(392.0, 523.25, 659.25), noteMs = 70),
             SoundEffect.CHECK to synthesizeChime(freqs = doubleArrayOf(587.33, 880.0), noteMs = 95),
             SoundEffect.VICTORY to synthesizeChime(freqs = doubleArrayOf(523.25, 659.25, 783.99, 1046.5), noteMs = 100),
             SoundEffect.OOPS to synthesizeTone(freqStart = 280.0, freqEnd = 190.0, durationMs = 120),

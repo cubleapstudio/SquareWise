@@ -164,4 +164,25 @@ class ChessBoardViewModelTest {
         assertEquals(0, vm.uiState.value.moveCount)
         assertEquals(PieceColor.WHITE, vm.uiState.value.board.sideToMove)
     }
+
+    @Test
+    fun `castling plays castle sound effect`() {
+        val audio = RecordingAudioFeedback()
+        val vm = ChessBoardViewModel(audio)
+
+        // 1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O
+        val seq = listOf(
+            "e2" to "e4",
+            "e7" to "e5",
+            "g1" to "f3",
+            "b8" to "c6",
+            "f1" to "c4",
+            "f8" to "c5",
+            "e1" to "g1",
+        )
+        for ((from, to) in seq) {
+            vm.onDragMove(Square.fromAlgebraic(from), Square.fromAlgebraic(to))
+        }
+        assertEquals(SoundEffect.CASTLE, audio.played.last())
+    }
 }
