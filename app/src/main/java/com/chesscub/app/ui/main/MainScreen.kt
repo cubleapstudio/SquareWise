@@ -1,63 +1,161 @@
 package com.chesscub.app.ui.main
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
+import com.chesscub.app.PassAndPlay
 import com.chesscub.app.data.DefaultDataRepository
+import com.chesscub.app.feature.board.ChessPieceArt
 import com.chesscub.app.theme.ChessCubTheme
-import com.chesscub.data.CaptureAnimationMode
-import com.chesscub.engine.BoardDimensions
+import com.chesscub.app.theme.SunnyGold
+import com.chesscub.engine.Piece
+import com.chesscub.engine.PieceColor
+import com.chesscub.engine.PieceType
 
 @Composable
 fun MainScreen(
-  onItemClick: (NavKey) -> Unit,
-  modifier: Modifier = Modifier,
-  viewModel: MainScreenViewModel = viewModel { MainScreenViewModel(DefaultDataRepository()) },
+    onItemClick: (NavKey) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: MainScreenViewModel = viewModel { MainScreenViewModel(DefaultDataRepository()) },
 ) {
-  ChessCubBootstrapScreen(modifier = modifier)
+    ChessCubHomeContent(
+        onPlayPassAndPlay = { onItemClick(PassAndPlay) },
+        modifier = modifier,
+    )
 }
 
 @Composable
-internal fun ChessCubBootstrapScreen(modifier: Modifier = Modifier) {
-  Column(
-    modifier = modifier.fillMaxSize().padding(24.dp),
-    verticalArrangement = Arrangement.Center,
-    horizontalAlignment = Alignment.CenterHorizontally,
-  ) {
-    Text(
-      text = "Chess Cub",
-      style = MaterialTheme.typography.headlineLarge,
-      fontWeight = FontWeight.Bold,
-    )
-    Spacer(modifier = Modifier.height(6.dp))
-    Text(
-      text = "Animated Board",
-      style = MaterialTheme.typography.titleMedium,
-      color = MaterialTheme.colorScheme.primary,
-    )
-    Spacer(modifier = Modifier.height(16.dp))
-    Text(
-      text = "Engine ready (${BoardDimensions.STANDARD_8X8.squareCount} squares) • Capture Theatre: ${CaptureAnimationMode.ALWAYS.name}",
-      style = MaterialTheme.typography.bodyMedium,
-    )
-  }
+internal fun ChessCubHomeContent(
+    onPlayPassAndPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(8.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChessPieceArt(
+                piece = Piece(PieceColor.WHITE, PieceType.ROOK),
+                modifier = Modifier.size(56.dp),
+            )
+            ChessPieceArt(
+                piece = Piece(PieceColor.WHITE, PieceType.KING),
+                modifier = Modifier.size(64.dp),
+            )
+            ChessPieceArt(
+                piece = Piece(PieceColor.BLACK, PieceType.KNIGHT),
+                modifier = Modifier.size(56.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Text(
+            text = "Chess Cub",
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Text(
+            text = "Animated Board",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold,
+        )
+
+        Spacer(modifier = Modifier.height(28.dp))
+
+        Button(
+            onClick = onPlayPassAndPlay,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .testTag("btn_pass_and_play"),
+            shape = RoundedCornerShape(18.dp),
+        ) {
+            Text(
+                text = "Play Pass & Play (2 Players)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        ModePreviewCard(
+            title = "Play vs. Animal Bots",
+            subtitle = "Coming in Phase 3: Sleepy Turtle to Wise Owl + Custom Lab",
+            piece = Piece(PieceColor.BLACK, PieceType.ROOK),
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        ModePreviewCard(
+            title = "Cub Academy Quests",
+            subtitle = "Coming in Phase 5: 6 Worlds of 4x4 & 5x5 mini-board adventures",
+            piece = Piece(PieceColor.WHITE, PieceType.PAWN),
+        )
+    }
+}
+
+@Composable
+private fun ModePreviewCard(
+    title: String,
+    subtitle: String,
+    piece: Piece,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, SunnyGold.copy(alpha = 0.35f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChessPieceArt(piece = piece, modifier = Modifier.size(40.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                )
+            }
+        }
+    }
 }
 
 @Preview(showBackground = true)
 @Composable
-fun MainScreenPreview() {
-  ChessCubTheme { ChessCubBootstrapScreen() }
+private fun MainScreenPreview() {
+    ChessCubTheme { ChessCubHomeContent(onPlayPassAndPlay = {}) }
 }
