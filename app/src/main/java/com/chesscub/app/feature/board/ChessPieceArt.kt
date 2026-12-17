@@ -17,6 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.chesscub.app.theme.IvoryPieceFill
 import com.chesscub.app.theme.IvoryPieceStroke
+import com.chesscub.app.theme.MidnightPieceDetail
 import com.chesscub.app.theme.MidnightPieceFill
 import com.chesscub.app.theme.MidnightPieceStroke
 import com.chesscub.app.theme.SunnyGold
@@ -29,9 +30,11 @@ fun ChessPieceArt(
     piece: Piece,
     modifier: Modifier = Modifier,
 ) {
-    val fill = if (piece.color == PieceColor.WHITE) IvoryPieceFill else MidnightPieceFill
-    val stroke = if (piece.color == PieceColor.WHITE) IvoryPieceStroke else MidnightPieceStroke
-    val accent = if (piece.color == PieceColor.WHITE) SunnyGold else Color(0xFF7EC8E3)
+    val isWhite = piece.color == PieceColor.WHITE
+    val fill = if (isWhite) IvoryPieceFill else MidnightPieceFill
+    val stroke = if (isWhite) IvoryPieceStroke else MidnightPieceStroke
+    val detail = if (isWhite) IvoryPieceStroke else MidnightPieceDetail
+    val accent = if (isWhite) SunnyGold else Color(0xFF56B4E9)
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -40,18 +43,18 @@ fun ChessPieceArt(
 
         // Subtle base shadow
         drawOval(
-            color = Color.Black.copy(alpha = 0.16f),
+            color = Color.Black.copy(alpha = 0.20f),
             topLeft = Offset(w * 0.18f, h * 0.84f),
             size = Size(w * 0.64f, h * 0.11f),
         )
 
         when (piece.type) {
-            PieceType.PAWN -> drawSoldierPawn(w, h, fill, stroke, accent, strokeWidth)
-            PieceType.ROOK -> drawElephantRook(w, h, fill, stroke, accent, strokeWidth)
-            PieceType.KNIGHT -> drawHorseKnight(w, h, fill, stroke, accent, strokeWidth)
+            PieceType.PAWN -> drawSoldierPawn(w, h, fill, stroke, detail, accent, strokeWidth)
+            PieceType.ROOK -> drawElephantRook(w, h, fill, stroke, detail, accent, strokeWidth)
+            PieceType.KNIGHT -> drawHorseKnight(w, h, fill, stroke, detail, accent, strokeWidth)
             PieceType.BISHOP -> drawWizardBishop(w, h, fill, stroke, accent, strokeWidth)
             PieceType.QUEEN -> drawEmpressQueen(w, h, fill, stroke, accent, strokeWidth)
-            PieceType.KING -> drawLionKing(w, h, fill, stroke, accent, strokeWidth)
+            PieceType.KING -> drawLionKing(w, h, fill, stroke, detail, accent, strokeWidth)
         }
     }
 }
@@ -83,6 +86,7 @@ private fun DrawScope.drawSoldierPawn(
     h: Float,
     fill: Color,
     stroke: Color,
+    detail: Color,
     accent: Color,
     strokeWidth: Float,
 ) {
@@ -105,8 +109,8 @@ private fun DrawScope.drawSoldierPawn(
     // Helmet plume
     drawOval(accent, topLeft = Offset(w * 0.44f, h * 0.13f), size = Size(w * 0.12f, h * 0.09f))
     // Cute eyes
-    drawCircle(stroke, radius = w * 0.025f, center = Offset(w * 0.45f, h * 0.36f))
-    drawCircle(stroke, radius = w * 0.025f, center = Offset(w * 0.55f, h * 0.36f))
+    drawCircle(detail, radius = w * 0.028f, center = Offset(w * 0.44f, h * 0.36f))
+    drawCircle(detail, radius = w * 0.028f, center = Offset(w * 0.56f, h * 0.36f))
 }
 
 private fun DrawScope.drawElephantRook(
@@ -114,6 +118,7 @@ private fun DrawScope.drawElephantRook(
     h: Float,
     fill: Color,
     stroke: Color,
+    detail: Color,
     accent: Color,
     strokeWidth: Float,
 ) {
@@ -163,11 +168,11 @@ private fun DrawScope.drawElephantRook(
         moveTo(w * 0.50f, h * 0.46f)
         cubicTo(w * 0.50f, h * 0.62f, w * 0.66f, h * 0.64f, w * 0.62f, h * 0.53f)
     }
-    drawPath(trunk, stroke, style = Stroke(strokeWidth * 1.4f, cap = StrokeCap.Round))
+    drawPath(trunk, detail, style = Stroke(strokeWidth * 1.4f, cap = StrokeCap.Round))
 
     // Eyes
-    drawCircle(stroke, radius = w * 0.028f, center = Offset(w * 0.40f, h * 0.40f))
-    drawCircle(stroke, radius = w * 0.028f, center = Offset(w * 0.60f, h * 0.40f))
+    drawCircle(detail, radius = w * 0.030f, center = Offset(w * 0.40f, h * 0.40f))
+    drawCircle(detail, radius = w * 0.030f, center = Offset(w * 0.60f, h * 0.40f))
 }
 
 private fun DrawScope.drawHorseKnight(
@@ -175,6 +180,7 @@ private fun DrawScope.drawHorseKnight(
     h: Float,
     fill: Color,
     stroke: Color,
+    detail: Color,
     accent: Color,
     strokeWidth: Float,
 ) {
@@ -203,7 +209,7 @@ private fun DrawScope.drawHorseKnight(
     }
     drawPath(head, fill)
     drawPath(head, stroke, style = Stroke(strokeWidth, join = StrokeJoin.Round))
-    drawCircle(stroke, radius = w * 0.028f, center = Offset(w * 0.39f, h * 0.32f))
+    drawCircle(detail, radius = w * 0.030f, center = Offset(w * 0.39f, h * 0.32f))
 }
 
 private fun DrawScope.drawWizardBishop(
@@ -282,36 +288,61 @@ private fun DrawScope.drawLionKing(
     h: Float,
     fill: Color,
     stroke: Color,
+    detail: Color,
     accent: Color,
     strokeWidth: Float,
 ) {
     drawPedestal(w, h, fill, stroke, strokeWidth)
-    // Fluffy lion mane
-    drawCircle(accent, radius = w * 0.24f, center = Offset(w * 0.50f, h * 0.50f))
-    drawCircle(stroke, radius = w * 0.24f, center = Offset(w * 0.50f, h * 0.50f), style = Stroke(strokeWidth))
 
-    // Lion face
-    drawCircle(fill, radius = w * 0.16f, center = Offset(w * 0.50f, h * 0.50f))
-    drawCircle(stroke, radius = w * 0.16f, center = Offset(w * 0.50f, h * 0.50f), style = Stroke(strokeWidth))
+    // Royal robe shoulders (wide, regal silhouette clearly distinct from Rook)
+    val robe = Path().apply {
+        moveTo(w * 0.22f, h * 0.74f)
+        lineTo(w * 0.32f, h * 0.46f)
+        lineTo(w * 0.68f, h * 0.46f)
+        lineTo(w * 0.78f, h * 0.74f)
+        close()
+    }
+    drawPath(robe, fill)
+    drawPath(robe, stroke, style = Stroke(strokeWidth, join = StrokeJoin.Round))
 
-    // Friendly eyes & nose
-    drawCircle(stroke, radius = w * 0.025f, center = Offset(w * 0.44f, h * 0.47f))
-    drawCircle(stroke, radius = w * 0.025f, center = Offset(w * 0.56f, h * 0.47f))
-    drawOval(stroke, topLeft = Offset(w * 0.46f, h * 0.52f), size = Size(w * 0.08f, h * 0.05f))
+    // Tall Royal Cross Finial at the very top (classic King marker!)
+    drawLine(
+        color = accent,
+        start = Offset(w * 0.50f, h * 0.06f),
+        end = Offset(w * 0.50f, h * 0.22f),
+        strokeWidth = strokeWidth * 1.4f,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = accent,
+        start = Offset(w * 0.41f, h * 0.12f),
+        end = Offset(w * 0.59f, h * 0.12f),
+        strokeWidth = strokeWidth * 1.4f,
+        cap = StrokeCap.Round,
+    )
 
-    // Royal Crown on top
+    // Bold Royal Crown
     val crown = Path().apply {
-        moveTo(w * 0.36f, h * 0.28f)
-        lineTo(w * 0.34f, h * 0.14f)
-        lineTo(w * 0.44f, h * 0.22f)
-        lineTo(w * 0.50f, h * 0.12f)
-        lineTo(w * 0.56f, h * 0.22f)
-        lineTo(w * 0.66f, h * 0.14f)
-        lineTo(w * 0.64f, h * 0.28f)
+        moveTo(w * 0.32f, h * 0.36f)
+        lineTo(w * 0.28f, h * 0.20f)
+        lineTo(w * 0.42f, h * 0.27f)
+        lineTo(w * 0.50f, h * 0.18f)
+        lineTo(w * 0.58f, h * 0.27f)
+        lineTo(w * 0.72f, h * 0.20f)
+        lineTo(w * 0.68f, h * 0.36f)
         close()
     }
     drawPath(crown, accent)
     drawPath(crown, stroke, style = Stroke(strokeWidth, join = StrokeJoin.Round))
+
+    // Lion King face
+    drawCircle(fill, radius = w * 0.15f, center = Offset(w * 0.50f, h * 0.48f))
+    drawCircle(stroke, radius = w * 0.15f, center = Offset(w * 0.50f, h * 0.48f), style = Stroke(strokeWidth))
+
+    // Friendly eyes & royal smile
+    drawCircle(detail, radius = w * 0.028f, center = Offset(w * 0.44f, h * 0.46f))
+    drawCircle(detail, radius = w * 0.028f, center = Offset(w * 0.56f, h * 0.46f))
+    drawOval(detail, topLeft = Offset(w * 0.46f, h * 0.52f), size = Size(w * 0.08f, h * 0.045f))
 }
 
 @Preview(showBackground = true)

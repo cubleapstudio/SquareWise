@@ -16,9 +16,10 @@ val SafeEmerald = Color(0xFF1E9E5A)
 
 // Piece Team Colors
 val IvoryPieceFill = Color(0xFFFFFDF7)
-val IvoryPieceStroke = Color(0xFF4A3B2C)
-val MidnightPieceFill = Color(0xFF2B3A4A)
-val MidnightPieceStroke = Color(0xFFE8EEF5)
+val IvoryPieceStroke = Color(0xFF3B2B1C)
+val MidnightPieceFill = Color(0xFF222D38)
+val MidnightPieceStroke = Color(0xFF0E1318)
+val MidnightPieceDetail = Color(0xFFF4F7FA)
 
 // Dark Mode Palette
 val DarkForestBg = Color(0xFF141B14)
