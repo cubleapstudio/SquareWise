@@ -9,8 +9,11 @@ import com.chesscub.app.feature.animations.CaptureEvent
 import com.chesscub.data.CaptureAnimationMode
 import com.chesscub.engine.ChessBoard
 import com.chesscub.engine.GameStatus
+import com.chesscub.engine.GameSummary
+import com.chesscub.engine.GameSummaryAnalyzer
 import com.chesscub.engine.Move
 import com.chesscub.engine.MoveCoachingInfo
+import com.chesscub.engine.MoveRecord
 import com.chesscub.engine.MoveSafety
 import com.chesscub.engine.PieceColor
 import com.chesscub.engine.PieceType
@@ -52,6 +55,7 @@ data class BoardUiState(
     val botName: String? = null,
     val humanColor: PieceColor = PieceColor.WHITE,
     val isBotThinking: Boolean = false,
+    val gameSummary: GameSummary? = null,
     val coachMessage: String = "Tap any Ivory piece to see where it can go!",
 ) {
     val activeTrainingWheels: Boolean
@@ -100,6 +104,7 @@ class ChessBoardViewModel(
     val uiState: StateFlow<BoardUiState> = _uiState.asStateFlow()
 
     private val undoStack = ArrayDeque<GameSnapshot>()
+    private val moveHistory = mutableListOf<MoveRecord>()
     private var botJob: Job? = null
     private var positionCounts = mutableMapOf<String, Int>().apply {
         put(initialBoard.toPositionKey(), 1)
@@ -169,9 +174,11 @@ class ChessBoardViewModel(
         var prev = undoStack.removeLastOrNull() ?: return
         if (botProfile != null) {
             while (prev.board.sideToMove != humanColor && undoStack.isNotEmpty()) {
+                if (moveHistory.isNotEmpty()) moveHistory.removeAt(moveHistory.lastIndex)
                 prev = undoStack.removeLastOrNull() ?: break
             }
         }
+        if (moveHistory.isNotEmpty()) moveHistory.removeAt(moveHistory.lastIndex)
         positionCounts = prev.positionCounts.toMutableMap()
         _uiState.update {
             it.copy(
@@ -184,6 +191,7 @@ class ChessBoardViewModel(
                 pendingPromotion = null,
                 activeCaptureEvent = null,
                 isBotThinking = false,
+                gameSummary = null,
                 whiteCaptured = prev.whiteCaptured,
                 blackCaptured = prev.blackCaptured,
                 canUndo = undoStack.isNotEmpty(),
@@ -267,6 +275,7 @@ class ChessBoardViewModel(
     fun onNewGame() {
         botJob?.cancel()
         undoStack.clear()
+        moveHistory.clear()
         val start = if (botProfile != null) {
             handicap.applyToStandardBoard(humanColor)
         } else {
@@ -355,12 +364,22 @@ class ChessBoardViewModel(
             current.board[move.to]
         }
         val attackingPiece = current.board[move.from]
+        moveHistory.add(
+            MoveRecord(
+                plyIndex = moveHistory.size,
+                side = current.board.sideToMove,
+                move = move,
+                boardBefore = current.board,
+                capturedPiece = capturedPiece,
+            ),
+        )
 
         val nextBoard = StandardChessEngine.applyMove(current.board, move)
         val key = nextBoard.toPositionKey()
         positionCounts[key] = (positionCounts[key] ?: 0) + 1
 
         val nextStatus = StandardChessEngine.evaluateStatus(nextBoard, positionCounts)
+        val summary = if (isGameOver(nextStatus)) GameSummaryAnalyzer.analyze(moveHistory) else null
         val nextWhiteCaptured = if (capturedPiece != null && capturedPiece.color == PieceColor.BLACK) {
             current.whiteCaptured + capturedPiece.type
         } else {
@@ -437,6 +456,7 @@ class ChessBoardViewModel(
                 blackCaptured = nextBlackCaptured,
                 canUndo = true,
                 moveCount = current.moveCount + 1,
+                gameSummary = summary,
                 coachMessage = coachMsg,
             )
         }

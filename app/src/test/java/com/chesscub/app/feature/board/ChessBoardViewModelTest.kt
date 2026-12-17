@@ -93,6 +93,9 @@ class ChessBoardViewModelTest {
 
         assertEquals(GameStatus.Checkmate(PieceColor.BLACK), vm.uiState.value.status)
         assertEquals(SoundEffect.VICTORY, audio.played.last())
+        val summary = vm.uiState.value.gameSummary
+        assertNotNull(summary)
+        assertEquals("d8h4", summary?.turningPoint?.move?.toUci())
     }
 
     @Test

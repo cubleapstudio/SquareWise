@@ -76,6 +76,7 @@ import com.chesscub.app.theme.SunnyGold
 import com.chesscub.app.theme.WarmSand
 import com.chesscub.data.CaptureAnimationMode
 import com.chesscub.engine.GameStatus
+import com.chesscub.engine.GameSummary
 import com.chesscub.engine.MoveSafety
 import com.chesscub.engine.Piece
 import com.chesscub.engine.PieceColor
@@ -227,6 +228,7 @@ fun ChessBoardScreen(
     ) {
         GameOverDialog(
             status = state.status,
+            summary = state.gameSummary,
             onPlayAgain = onNewGame,
         )
     }
@@ -706,6 +708,7 @@ private fun PromotionPickerDialog(
 @Composable
 private fun GameOverDialog(
     status: GameStatus,
+    summary: GameSummary?,
     onPlayAgain: () -> Unit,
 ) {
     val (title, body) = when (status) {
@@ -719,7 +722,56 @@ private fun GameOverDialog(
     AlertDialog(
         onDismissRequest = {},
         title = { Text(title, fontWeight = FontWeight.Bold) },
-        text = { Text(body) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(body)
+                if (summary != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Moves: ${(summary.totalPlies + 1) / 2}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Captures: ${summary.whiteCaptures} - ${summary.blackCaptures}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    val tp = summary.turningPoint
+                    if (tp != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = SunnyGold.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, SunnyGold.copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    text = "Key Turning Point",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = tp.headline,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = tp.detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
         confirmButton = {
             Button(onClick = onPlayAgain) {
                 Text("Play Again")
