@@ -50,6 +50,7 @@ data class BoardUiState(
     val blackTrainingWheels: Boolean = true,
     val soundEnabled: Boolean = true,
     val voiceEnabled: Boolean = false,
+    val tabletopFlip: Boolean = false,
     val canUndo: Boolean = false,
     val moveCount: Int = 0,
     val botName: String? = null,
@@ -255,6 +256,10 @@ class ChessBoardViewModel(
         _uiState.update { it.copy(voiceEnabled = !it.voiceEnabled) }
     }
 
+    fun onToggleTabletopFlip() {
+        _uiState.update { it.copy(tabletopFlip = !it.tabletopFlip) }
+    }
+
     fun onCycleCaptureAnimationMode() {
         _uiState.update {
             val next = when (it.captureAnimationMode) {
@@ -290,6 +295,7 @@ class ChessBoardViewModel(
                 blackTrainingWheels = it.blackTrainingWheels,
                 soundEnabled = it.soundEnabled,
                 voiceEnabled = it.voiceEnabled,
+                tabletopFlip = it.tabletopFlip,
                 botName = botProfile?.name,
                 humanColor = humanColor,
             )

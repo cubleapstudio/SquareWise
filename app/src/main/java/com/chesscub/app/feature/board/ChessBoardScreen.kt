@@ -55,6 +55,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -108,6 +109,7 @@ fun ChessBoardRoute(
         onToggleTrainingWheels = viewModel::onToggleTrainingWheels,
         onToggleSound = viewModel::onToggleSound,
         onToggleVoice = viewModel::onToggleVoice,
+        onToggleTabletopFlip = viewModel::onToggleTabletopFlip,
         onCycleCaptureMode = viewModel::onCycleCaptureAnimationMode,
         onCaptureAnimationFinished = viewModel::onCaptureAnimationFinished,
         onBackClick = onBackClick,
@@ -128,6 +130,7 @@ fun ChessBoardScreen(
     onToggleTrainingWheels: (PieceColor) -> Unit,
     onToggleSound: () -> Unit,
     onToggleVoice: () -> Unit,
+    onToggleTabletopFlip: () -> Unit = {},
     onCycleCaptureMode: () -> Unit = {},
     onCaptureAnimationFinished: () -> Unit = {},
     onBackClick: (() -> Unit)? = null,
@@ -183,14 +186,14 @@ fun ChessBoardScreen(
                 ) {
                     TopActionBar(
                         title = titleText,
-                        canUndo = state.canUndo,
                         soundEnabled = state.soundEnabled,
                         captureMode = state.captureAnimationMode,
+                        isPassAndPlay = state.botName == null,
+                        tabletopFlip = state.tabletopFlip,
                         onBackClick = onBackClick,
-                        onUndo = onUndo,
-                        onHint = onHint,
                         onCycleCaptureMode = onCycleCaptureMode,
                         onToggleSound = onToggleSound,
+                        onToggleTabletopFlip = onToggleTabletopFlip,
                         onNewGame = onNewGame,
                     )
                     PlayerBanner(
@@ -199,6 +202,7 @@ fun ChessBoardScreen(
                         isActiveTurn = state.board.sideToMove == PieceColor.BLACK,
                         capturedPieces = state.blackCaptured,
                         trainingWheelsOn = state.blackTrainingWheels,
+                        flipped180 = state.tabletopFlip && state.botName == null,
                         onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.BLACK) },
                     )
                     PlayerBanner(
@@ -226,14 +230,14 @@ fun ChessBoardScreen(
             ) {
                 TopActionBar(
                     title = titleText,
-                    canUndo = state.canUndo,
                     soundEnabled = state.soundEnabled,
                     captureMode = state.captureAnimationMode,
+                    isPassAndPlay = state.botName == null,
+                    tabletopFlip = state.tabletopFlip,
                     onBackClick = onBackClick,
-                    onUndo = onUndo,
-                    onHint = onHint,
                     onCycleCaptureMode = onCycleCaptureMode,
                     onToggleSound = onToggleSound,
+                    onToggleTabletopFlip = onToggleTabletopFlip,
                     onNewGame = onNewGame,
                 )
 
@@ -245,6 +249,7 @@ fun ChessBoardScreen(
                     isActiveTurn = state.board.sideToMove == PieceColor.BLACK,
                     capturedPieces = state.blackCaptured,
                     trainingWheelsOn = state.blackTrainingWheels,
+                    flipped180 = state.tabletopFlip && state.botName == null,
                     onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.BLACK) },
                 )
 
@@ -319,14 +324,14 @@ fun ChessBoardScreen(
 @Composable
 private fun TopActionBar(
     title: String,
-    canUndo: Boolean,
     soundEnabled: Boolean,
     captureMode: CaptureAnimationMode,
+    isPassAndPlay: Boolean,
+    tabletopFlip: Boolean,
     onBackClick: (() -> Unit)?,
-    onUndo: () -> Unit,
-    onHint: () -> Unit,
     onCycleCaptureMode: () -> Unit,
     onToggleSound: () -> Unit,
+    onToggleTabletopFlip: () -> Unit,
     onNewGame: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -374,6 +379,13 @@ private fun TopActionBar(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
             ) {
+                if (isPassAndPlay) {
+                    DropdownMenuItem(
+                        text = { Text(if (tabletopFlip) "Tabletop 180° Flip: On" else "Tabletop 180° Flip: Off") },
+                        onClick = { onToggleTabletopFlip() },
+                        modifier = Modifier.testTag("btn_tabletop_flip"),
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(fxLabel) },
                     onClick = { onCycleCaptureMode() },
@@ -403,6 +415,7 @@ private fun PlayerBanner(
     isActiveTurn: Boolean,
     capturedPieces: List<PieceType>,
     trainingWheelsOn: Boolean,
+    flipped180: Boolean = false,
     onToggleTrainingWheels: () -> Unit,
 ) {
     val pillColor by animateColorAsState(
@@ -412,6 +425,7 @@ private fun PlayerBanner(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer { if (flipped180) rotationZ = 180f }
             .clip(RoundedCornerShape(12.dp))
             .background(pillColor)
             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -606,11 +620,13 @@ private fun InteractiveChessBoard(
                                         ),
                                         label = "pieceSelectScale",
                                     )
+                                    val shouldFlipPiece = state.tabletopFlip && state.botName == null && piece.color == PieceColor.BLACK
                                     ChessPieceArt(
                                         piece = piece,
                                         modifier = Modifier
                                             .fillMaxSize(0.84f)
-                                            .scale(pieceScale),
+                                            .scale(pieceScale)
+                                            .graphicsLayer { if (shouldFlipPiece) rotationZ = 180f },
                                     )
                                 }
 
