@@ -20,6 +20,10 @@
 - `:core:data`: DataStore settings, Room progress/history, and repository abstractions.
 - `:app`: Jetpack Compose UI, Navigation 3, audio, animations, and responsive Material 3 layouts.
 
+## Download
+
+Prebuilt APKs are published on the [GitHub Releases](https://github.com/cubleapstudio/SquareWise/releases) page.
+
 ## Getting Started
 
 ```bash
