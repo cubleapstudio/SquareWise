@@ -15,6 +15,7 @@ data class PlayVsBot(
     val humanColorName: String,
     val handicapName: String,
     val useCustomLab: Boolean,
+    val customElo: Int,
     val customDepth: Int,
     val customBlunder: Float,
     val customStyleName: String,
@@ -26,4 +27,6 @@ data class PlayVsBot(
 
 @Serializable data object BoardSetupPuzzle : NavKey
 
-@Serializable data object KingdomPass : NavKey
+@Serializable data object ReviewHistory : NavKey
+
+@Serializable data class GameReview(val gameId: Long) : NavKey

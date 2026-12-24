@@ -8,10 +8,114 @@ import com.chesscub.engine.StandardChessEngine
 import kotlin.math.exp
 import kotlin.random.Random
 
+data class AnalysisLine(
+    val move: Move,
+    val scoreCp: Int,
+    val mateIn: Int?,
+    val moves: List<Move>,
+)
+
+enum class AnalysisStatus {
+    IDLE,
+    SEARCHING,
+    COMPLETE,
+    CANCELED,
+}
+
 object ChessAiEngine {
 
     private const val INF = 1_000_000
     private const val MATE_SCORE = 900_000
+
+    fun analyzeCandidates(
+        board: ChessBoard,
+        depth: Int = 3,
+        lineCount: Int = 3,
+        timeBudgetMs: Long = 450L,
+        isCanceled: () -> Boolean = { false },
+    ): List<AnalysisLine> {
+        val safeDepth = depth.coerceIn(1, 4)
+        val safeLineCount = lineCount.coerceIn(1, 5)
+        val deadlineNs = System.nanoTime() + timeBudgetMs.coerceIn(50L, 2_000L) * 1_000_000L
+        val legalMoves = orderMoves(board, StandardChessEngine.generateLegalMoves(board))
+        if (legalMoves.isEmpty()) return emptyList()
+
+        val scored = mutableListOf<AnalysisLine>()
+        for (move in legalMoves) {
+            if (isCanceled() || System.nanoTime() >= deadlineNs) break
+            val next = StandardChessEngine.applyMove(board, move)
+            val score = -negamax(
+                board = next,
+                depth = (safeDepth - 1).coerceAtLeast(0),
+                alpha = -INF,
+                beta = INF,
+                ply = 1,
+                useQuiescence = safeDepth >= 3,
+                deadlineNs = deadlineNs,
+            )
+            if (isCanceled() || System.nanoTime() >= deadlineNs) break
+
+            val mateIn = mateDistance(score)
+            scored += AnalysisLine(
+                move = move,
+                scoreCp = if (mateIn == null) score else 0,
+                mateIn = mateIn,
+                moves = buildPrincipalVariation(
+                    board = board,
+                    firstMove = move,
+                    depth = safeDepth,
+                    deadlineNs = deadlineNs,
+                    isCanceled = isCanceled,
+                ),
+            )
+        }
+        if (scored.isEmpty()) return emptyList()
+
+        return scored.sortedWith(
+            compareByDescending<AnalysisLine> { it.mateIn != null && it.mateIn > 0 }
+                .thenByDescending { it.mateIn }
+                .thenByDescending { it.scoreCp }
+        ).take(safeLineCount)
+    }
+
+    private fun buildPrincipalVariation(
+        board: ChessBoard,
+        firstMove: Move,
+        depth: Int,
+        deadlineNs: Long,
+        isCanceled: () -> Boolean,
+    ): List<Move> {
+        val variation = mutableListOf(firstMove)
+        var current = StandardChessEngine.applyMove(board, firstMove)
+        repeat((depth - 1).coerceAtLeast(0)) {
+            if (isCanceled() || System.nanoTime() >= deadlineNs) return variation
+            val moves = orderMoves(current, StandardChessEngine.generateLegalMoves(current))
+            if (moves.isEmpty()) return variation
+
+            val best = moves.maxByOrNull { move ->
+                val next = StandardChessEngine.applyMove(current, move)
+                -negamax(
+                    board = next,
+                    depth = 0,
+                    alpha = -INF,
+                    beta = INF,
+                    ply = variation.size,
+                    useQuiescence = false,
+                    deadlineNs = deadlineNs,
+                )
+            } ?: return variation
+            variation += best
+            current = StandardChessEngine.applyMove(current, best)
+        }
+        return variation
+    }
+
+    private fun mateDistance(score: Int): Int? {
+        val distance = MATE_SCORE - kotlin.math.abs(score)
+        if (distance <= 0 || distance > 100) return null
+        val plies = (MATE_SCORE - kotlin.math.abs(score) + 1) / 2
+        return if (plies in 1..50) if (score < 0) -plies else plies else null
+    }
 
     private val PAWN_PST = intArrayOf(
         0,  0,  0,  0,  0,  0,  0,  0,
@@ -142,7 +246,7 @@ object ChessAiEngine {
 
         val bestMove = completedBest
 
-        // Sleepy Turtle Mercy Filter: 70% chance to spare an exposed Queen or Rook
+        // Beginner mercy filter: occasionally declines an exposed major-piece capture.
         if (profile.mercyFilter) {
             val captured = board[bestMove.to]
             if (captured != null && (captured.type == PieceType.QUEEN || captured.type == PieceType.ROOK)) {
@@ -159,7 +263,7 @@ object ChessAiEngine {
             }
         }
 
-        // Intentional oversight / blunder layer for kid-friendly bots
+        // Intentional oversight layer for adjustable training opponents.
         if (profile.blunderChance > 0f && random.nextFloat() < profile.blunderChance) {
             val pool = scoredMoves.take(minOf(8, scoredMoves.size))
             return sampleSoftmax(pool, profile.softmaxTemperature.coerceAtLeast(0.5f), random)

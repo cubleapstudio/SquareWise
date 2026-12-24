@@ -4,25 +4,23 @@ data class AcademyWorld(
     val id: Int,
     val title: String,
     val subtitle: String,
-    val isFree: Boolean,
     val iconPiece: PieceType,
     val quests: List<QuestDefinition>,
 )
 
-object CubAcademyCurriculum {
+object LearningCurriculum {
 
     val worlds: List<AcademyWorld> by lazy {
         listOf(
             AcademyWorld(
                 id = 1,
-                title = "World 1: Tiny Soldiers",
-                subtitle = "Board basics, Pawn marches & promotions",
-                isFree = true,
+                title = "Module 1: Board and Pawn Fundamentals",
+                subtitle = "Coordinates, movement, captures, and promotion",
                 iconPiece = PieceType.PAWN,
                 quests = listOf(
                     QuestDefinition(
                         id = "w1_l1",
-                        title = "Soldier's First March",
+                        title = "Pawn Movement",
                         world = 1,
                         order = 1,
                         initialBoard = ChessBoard.fromPieces(
@@ -32,11 +30,11 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.ReachSquare(Square(3, 1)),
                         maxMoves = 3,
                         parMoves = 2,
-                        hintText = "Tap your Soldier and march straight up to the top row!",
+                        hintText = "Move the pawn forward and compare the legal one- and two-square advances.",
                     ),
                     QuestDefinition(
                         id = "w1_l2",
-                        title = "Diagonal Tag!",
+                        title = "Pawn Captures",
                         world = 1,
                         order = 2,
                         initialBoard = ChessBoard.fromPieces(
@@ -49,11 +47,11 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.CaptureAllEnemies(),
                         maxMoves = 2,
                         parMoves = 1,
-                        hintText = "Soldiers walk straight, but they capture diagonally! Tag the Midnight Soldier.",
+                        hintText = "Pawns advance straight but capture diagonally. Find the available capture.",
                     ),
                     QuestDefinition(
                         id = "w1_l3",
-                        title = "Promotion Magic",
+                        title = "Promotion Choices",
                         world = 1,
                         order = 3,
                         initialBoard = ChessBoard.fromPieces(
@@ -66,20 +64,19 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.ReachSquare(Square(3, 1)),
                         maxMoves = 3,
                         parMoves = 2,
-                        hintText = "Tag the enemy Soldier on b3, then march to the top to transform!",
+                        hintText = "Capture on b3, then calculate the promotion that best supports the position.",
                     ),
                 ),
             ),
             AcademyWorld(
                 id = 2,
-                title = "World 2: Friendly Elephants",
-                subtitle = "Rook straight-line dashes & Safety Coach",
-                isFree = true,
+                title = "Module 2: Rook Technique",
+                subtitle = "Open files, rank control, and tactical safety",
                 iconPiece = PieceType.ROOK,
                 quests = listOf(
                     QuestDefinition(
                         id = "w2_l1",
-                        title = "Elephant's Star Dash",
+                        title = "Rook Lines",
                         world = 2,
                         order = 1,
                         initialBoard = ChessBoard.fromPieces(
@@ -90,11 +87,11 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.CollectAllStars(setOf(Square(3, 0), Square(3, 3))),
                         maxMoves = 4,
                         parMoves = 2,
-                        hintText = "Fences block your path! Dash up to the corner star, then turn right.",
+                        hintText = "Blocked squares interrupt rook lines. Find the route that preserves access to the target.",
                     ),
                     QuestDefinition(
                         id = "w2_l2",
-                        title = "Four-Corner Safari",
+                        title = "Rook Mobility",
                         world = 2,
                         order = 2,
                         initialBoard = ChessBoard.fromPieces(
@@ -105,11 +102,11 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.CollectAllStars(setOf(Square(4, 2), Square(4, 4), Square(0, 4))),
                         maxMoves = 5,
                         parMoves = 3,
-                        hintText = "Elephants zoom along straight rows and columns. Grab all 3 stars!",
+                        hintText = "Use the rook's rank and file mobility to reach each target efficiently.",
                     ),
                     QuestDefinition(
                         id = "w2_l3",
-                        title = "Trample the Raiders",
+                        title = "Rook Captures",
                         world = 2,
                         order = 3,
                         initialBoard = ChessBoard.fromPieces(
@@ -123,20 +120,19 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.CaptureAllEnemies(),
                         maxMoves = 4,
                         parMoves = 2,
-                        hintText = "Slide right, then zoom up to capture both Midnight Soldiers!",
+                        hintText = "Sequence the captures while keeping the rook protected.",
                     ),
                 ),
             ),
             AcademyWorld(
                 id = 3,
-                title = "World 3: Garden Sliders",
-                subtitle = "Bishop diagonal paths",
-                isFree = false,
+                title = "Module 3: Bishop Geometry",
+                subtitle = "Diagonals, color complexes, and long-range pressure",
                 iconPiece = PieceType.BISHOP,
                 quests = listOf(
                     QuestDefinition(
                         id = "w3_l1",
-                        title = "Diagonal Star Hop",
+                        title = "Diagonal Control",
                         world = 3,
                         order = 1,
                         initialBoard = ChessBoard.fromPieces(
@@ -146,11 +142,11 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.CollectAllStars(setOf(Square(4, 4), Square(2, 2))),
                         maxMoves = 3,
                         parMoves = 2,
-                        hintText = "Wizards slide diagonally! Stop on the middle star, then slide to the corner.",
+                        hintText = "Trace the bishop's diagonal route and identify the squares it controls.",
                     ),
                     QuestDefinition(
                         id = "w3_l2",
-                        title = "Around the Fence",
+                        title = "Changing Diagonals",
                         world = 3,
                         order = 2,
                         initialBoard = ChessBoard.fromPieces(
@@ -161,20 +157,19 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.CollectAllStars(setOf(Square(2, 4), Square(4, 2))),
                         maxMoves = 3,
                         parMoves = 2,
-                        hintText = "Slide right-up first, then bounce left-up to grab both stars!",
+                        hintText = "Change diagonals deliberately to reach both targets without losing tempo.",
                     ),
                 ),
             ),
             AcademyWorld(
                 id = 4,
-                title = "World 4: Jumping Horses",
-                subtitle = "L-shape hops & jumping over fences",
-                isFree = false,
+                title = "Module 4: Knight Calculation",
+                subtitle = "L-moves, outposts, forks, and route planning",
                 iconPiece = PieceType.KNIGHT,
                 quests = listOf(
                     QuestDefinition(
                         id = "w4_l1",
-                        title = "Hop Over the Fence!",
+                        title = "Knight Movement",
                         world = 4,
                         order = 1,
                         initialBoard = ChessBoard.fromPieces(
@@ -189,11 +184,11 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.CollectAllStars(setOf(Square(2, 1), Square(4, 2))),
                         maxMoves = 3,
                         parMoves = 2,
-                        hintText = "Only the Horse can jump right over fences! Move 2 steps + 1 turn.",
+                        hintText = "The knight ignores intervening pieces. Enumerate its L-shaped destinations.",
                     ),
                     QuestDefinition(
                         id = "w4_l2",
-                        title = "Knight's Triple Jump",
+                        title = "Knight Routes",
                         world = 4,
                         order = 2,
                         initialBoard = ChessBoard.fromPieces(
@@ -203,20 +198,19 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.CollectAllStars(setOf(Square(2, 2), Square(4, 1), Square(3, 3))),
                         maxMoves = 5,
                         parMoves = 3,
-                        hintText = "Jump to the center star first, then hop to the top!",
+                        hintText = "Compare the available knight routes and choose the shortest safe sequence.",
                     ),
                 ),
             ),
             AcademyWorld(
                 id = 5,
-                title = "World 5: Royal Family",
-                subtitle = "Queen power, Check & Checkmate",
-                isFree = false,
+                title = "Module 5: Tactical Calculation",
+                subtitle = "Queen geometry, check, and checkmate",
                 iconPiece = PieceType.QUEEN,
                 quests = listOf(
                     QuestDefinition(
                         id = "w5_l1",
-                        title = "Empress Mega-Sweep",
+                        title = "Queen Geometry",
                         world = 5,
                         order = 1,
                         initialBoard = ChessBoard.fromPieces(
@@ -226,11 +220,11 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.CollectAllStars(setOf(Square(5, 5), Square(5, 0), Square(0, 5))),
                         maxMoves = 4,
                         parMoves = 3,
-                        hintText = "The Empress combines Elephant + Wizard powers—straight or diagonal!",
+                        hintText = "The queen combines rook and bishop movement. Compare both axes before moving.",
                     ),
                     QuestDefinition(
                         id = "w5_l2",
-                        title = "First Checkmate!",
+                        title = "Mate in One",
                         world = 5,
                         order = 2,
                         initialBoard = ChessBoard.fromPieces(
@@ -244,20 +238,19 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.CheckmateEnemy,
                         maxMoves = 1,
                         parMoves = 1,
-                        hintText = "Move your Empress right in front of the Midnight King (or edge) to trap him!",
+                        hintText = "Search all checks first, then verify every escape square is covered.",
                     ),
                 ),
             ),
             AcademyWorld(
                 id = 6,
-                title = "World 6: Secret Moves",
-                subtitle = "Castling, En Passant & 8x8 Graduation",
-                isFree = false,
+                title = "Module 6: Special Rules",
+                subtitle = "Castling, en passant, and full-board conversion",
                 iconPiece = PieceType.KING,
                 quests = listOf(
                     QuestDefinition(
                         id = "w6_l1",
-                        title = "Cozy Swap (Castling)",
+                        title = "Castling",
                         world = 6,
                         order = 1,
                         initialBoard = ChessBoard.fromPieces(
@@ -277,11 +270,11 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.ReachSquare(Square(0, 6)),
                         maxMoves = 1,
                         parMoves = 1,
-                        hintText = "Tap your Lion King on e1 and jump 2 squares right to g1—the Elephant hops over!",
+                        hintText = "Castle only when the king and rook qualify and the king does not cross attacked squares.",
                     ),
                     QuestDefinition(
                         id = "w6_l2",
-                        title = "Sneaky Side-Step (En Passant)",
+                        title = "En Passant",
                         world = 6,
                         order = 2,
                         initialBoard = ChessBoard.fromPieces(
@@ -297,18 +290,18 @@ object CubAcademyCurriculum {
                         goal = QuestGoal.ReachSquare(Square(5, 3)),
                         maxMoves = 1,
                         parMoves = 1,
-                        hintText = "Midnight's Soldier just jumped 2 squares! Tap e5 and capture diagonally to d6!",
+                        hintText = "En passant is available only immediately after the opposing pawn advances two squares.",
                     ),
                     QuestDefinition(
                         id = "w6_l3",
-                        title = "Royal Graduation",
+                        title = "Full-Board Checkmate",
                         world = 6,
                         order = 3,
                         initialBoard = ChessBoard.fromFen("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1"),
                         goal = QuestGoal.CheckmateEnemy,
                         maxMoves = 1,
                         parMoves = 1,
-                        hintText = "Zoom your Elephant Rook all the way to the top rank (a8) for Checkmate!",
+                        hintText = "Use the rook's file control to deliver checkmate on the eighth rank.",
                     ),
                 ),
             ),

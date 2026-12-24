@@ -55,4 +55,31 @@ class GameSummaryAnalyzerTest {
         assertEquals("d1d5", summary.turningPoint?.move?.toUci())
         assertTrue((summary.turningPoint?.evalSwingCp ?: 0) >= 800)
     }
+
+    @Test
+    fun `builds chronological turning points including checkmate`() {
+        var board = ChessBoard.standard()
+        val records = mutableListOf<MoveRecord>()
+        val ucis = listOf("f2f3", "e7e5", "g2g4", "d8h4")
+        ucis.forEachIndexed { idx, uci ->
+            val move = StandardChessEngine.generateLegalMoves(board).first { it.toUci() == uci }
+            records.add(
+                MoveRecord(
+                    plyIndex = idx,
+                    side = board.sideToMove,
+                    move = move,
+                    boardBefore = board,
+                    capturedPiece = board[move.to],
+                ),
+            )
+            board = StandardChessEngine.applyMove(board, move)
+        }
+
+        val summary = GameSummaryAnalyzer.analyze(records)
+
+        assertTrue(summary.turningPoints.isNotEmpty())
+        assertEquals(3, summary.turningPoints.last().plyIndex)
+        assertEquals("d8h4", summary.turningPoints.last().move.toUci())
+        assertEquals(PieceColor.BLACK, summary.turningPoints.last().side)
+    }
 }

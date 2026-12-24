@@ -16,13 +16,13 @@ sealed interface CoachReason {
     data object DeliversCheck : CoachReason
     data object DeliversCheckmate : CoachReason
 
-    fun toKidFriendlyText(): String = when (this) {
-        SafeSquare -> "This square looks cozy and safe!"
-        is ThreatenedBy -> "Watch out! The enemy ${attackerType.kidName} can jump here!"
-        is CapturesFreePiece -> "Awesome! You can capture a free ${victimType.kidName}!"
+    fun toCoachingText(): String = when (this) {
+        SafeSquare -> "This square is not currently attacked."
+        is ThreatenedBy -> "Caution: the opposing ${attackerType.displayName} attacks this square."
+        is CapturesFreePiece -> "This captures an undefended ${victimType.displayName}."
         is CapturesTrade -> "Capture! Be careful, they might capture back."
-        DeliversCheck -> "Roar! That puts the Lion King in Check!"
-        DeliversCheckmate -> "Checkmate! You trapped the Lion King!"
+        DeliversCheck -> "This move gives check."
+        DeliversCheckmate -> "This move delivers checkmate."
     }
 }
 

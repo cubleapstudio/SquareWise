@@ -9,6 +9,7 @@ import com.chesscub.engine.PieceType
 import com.chesscub.engine.Square
 import com.chesscub.engine.ai.BotRoster
 import com.chesscub.engine.ai.PieceHandicap
+import com.chesscub.engine.ai.AnalysisStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -184,5 +185,38 @@ class ChessBoardViewModelTest {
             vm.onDragMove(Square.fromAlgebraic(from), Square.fromAlgebraic(to))
         }
         assertEquals(SoundEffect.CASTLE, audio.played.last())
+    }
+
+    @Test
+    fun `analysis completes and move change cancels stale state`() {
+        val vm = ChessBoardViewModel(aiDispatcher = testDispatcher)
+
+        vm.onAnalysisDepthChanged(2)
+        vm.onAnalyzeRequested()
+
+        assertEquals(AnalysisStatus.COMPLETE, vm.uiState.value.analysisStatus)
+        assertTrue(vm.uiState.value.analysisLines.isNotEmpty())
+
+        vm.onAnalyzeRequested()
+        vm.onDragMove(Square.fromAlgebraic("e2"), Square.fromAlgebraic("e4"))
+
+        assertTrue(
+            vm.uiState.value.analysisStatus == AnalysisStatus.CANCELED ||
+                vm.uiState.value.analysisLines.isEmpty(),
+        )
+    }
+
+    @Test
+    fun `analysis depth change resets and cancel marks state canceled`() {
+        val vm = ChessBoardViewModel(aiDispatcher = testDispatcher)
+
+        vm.onAnalysisDepthChanged(4)
+        assertEquals(4, vm.uiState.value.analysisDepth)
+        assertEquals(AnalysisStatus.IDLE, vm.uiState.value.analysisStatus)
+
+        vm.onAnalyzeRequested()
+        vm.cancelAnalysis()
+        assertEquals(AnalysisStatus.CANCELED, vm.uiState.value.analysisStatus)
+        assertTrue(vm.uiState.value.analysisLines.isEmpty())
     }
 }

@@ -12,6 +12,7 @@ data class MoveRecord(
 )
 
 data class TurningPoint(
+    val plyIndex: Int,
     val fullMoveNumber: Int,
     val side: PieceColor,
     val move: Move,
@@ -25,6 +26,7 @@ data class GameSummary(
     val whiteCaptures: Int,
     val blackCaptures: Int,
     val turningPoint: TurningPoint?,
+    val turningPoints: List<TurningPoint> = if (turningPoint == null) emptyList() else listOf(turningPoint),
 )
 
 object GameSummaryAnalyzer {
@@ -68,11 +70,13 @@ object GameSummaryAnalyzer {
         }
 
         val turningPoint = buildTurningPoint(bestRecord, bestSignedSwing)
+        val turningPoints = buildTurningPoints(records)
         return GameSummary(
             totalPlies = records.size,
             whiteCaptures = whiteCaptures,
             blackCaptures = blackCaptures,
             turningPoint = turningPoint,
+            turningPoints = turningPoints,
         )
     }
 
@@ -83,8 +87,8 @@ object GameSummaryAnalyzer {
 
     private fun buildTurningPoint(record: MoveRecord, whiteSignedSwing: Int): TurningPoint {
         val fullMove = (record.plyIndex / 2) + 1
-        val sideLabel = if (record.side == PieceColor.WHITE) "Ivory" else "Midnight"
-        val mover = record.boardBefore[record.move.from]?.type?.kidName ?: "Piece"
+        val sideLabel = if (record.side == PieceColor.WHITE) "White" else "Black"
+        val mover = record.boardBefore[record.move.from]?.type?.displayName ?: "Piece"
         val targetSq = record.move.to.toAlgebraic().uppercase()
         val boardAfter = StandardChessEngine.applyMove(record.boardBefore, record.move)
         val statusAfter = StandardChessEngine.evaluateStatus(boardAfter)
@@ -97,16 +101,17 @@ object GameSummaryAnalyzer {
             statusAfter is GameStatus.Checkmate ->
                 "$sideLabel's $mover delivered Checkmate on $targetSq!"
             record.capturedPiece != null && moverHelpedSelf ->
-                "$sideLabel's $mover captured the ${record.capturedPiece.type.kidName} on $targetSq — huge momentum swing!"
+                "$sideLabel's $mover captured the ${record.capturedPiece.type.displayName} on $targetSq — a major evaluation swing."
             !moverHelpedSelf && abs(whiteSignedSwing) >= 250 ->
                 "Moving $mover to $targetSq left an opening for the other side. Watch out for undefended squares!"
             record.capturedPiece != null ->
-                "Trading ${record.capturedPiece.type.kidName} on $targetSq shifted the balance!"
+                "Trading ${record.capturedPiece.type.displayName} on $targetSq shifted the balance!"
             else ->
                 "This move on $targetSq changed control of the board!"
         }
 
         return TurningPoint(
+            plyIndex = record.plyIndex,
             fullMoveNumber = fullMove,
             side = record.side,
             move = record.move,
@@ -114,5 +119,35 @@ object GameSummaryAnalyzer {
             headline = headline,
             detail = detail,
         )
+    }
+
+    private fun buildTurningPoints(records: List<MoveRecord>): List<TurningPoint> {
+        if (records.isEmpty()) return emptyList()
+
+        var prevWhiteEval = evaluateWhitePerspective(records.first().boardBefore)
+        val candidates = mutableListOf<TurningPoint>()
+
+        for (record in records) {
+            val boardAfter = StandardChessEngine.applyMove(record.boardBefore, record.move)
+            val statusAfter = StandardChessEngine.evaluateStatus(boardAfter)
+            val whiteEvalAfter = when (statusAfter) {
+                is GameStatus.Checkmate -> if (statusAfter.winner == PieceColor.WHITE) 25_000 else -25_000
+                GameStatus.Stalemate -> 0
+                else -> evaluateWhitePerspective(boardAfter)
+            }
+
+            val signedSwing = whiteEvalAfter - prevWhiteEval
+            val absSwing = abs(signedSwing)
+            val isCheckmate = statusAfter is GameStatus.Checkmate
+            if (isCheckmate || absSwing >= 250 || record.capturedPiece != null) {
+                candidates += buildTurningPoint(record, signedSwing)
+            }
+            prevWhiteEval = whiteEvalAfter
+        }
+
+        return candidates
+            .distinctBy { it.plyIndex }
+            .sortedBy { it.plyIndex }
+            .takeLast(12)
     }
 }

@@ -1,0 +1,5 @@
+Initial open-source release of SquareWise (Chess Laboratory):
+* Learning Path with spaced repetition and board setup drills
+* Practice vs. Engine with presets and Custom Target ELO (200-2200)
+* Automatic player ELO calculation and rated match record
+* Over-the-board Pass & Play and post-game turning-point review

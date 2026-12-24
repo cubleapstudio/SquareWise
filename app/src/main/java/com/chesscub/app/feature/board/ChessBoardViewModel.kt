@@ -24,6 +24,8 @@ import com.chesscub.engine.Square
 import com.chesscub.engine.StandardChessEngine
 import com.chesscub.engine.ai.BotProfile
 import com.chesscub.engine.ai.ChessAiEngine
+import com.chesscub.engine.ai.AnalysisLine
+import com.chesscub.engine.ai.AnalysisStatus
 import com.chesscub.engine.ai.PieceHandicap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -60,7 +62,11 @@ data class BoardUiState(
     val humanColor: PieceColor = PieceColor.WHITE,
     val isBotThinking: Boolean = false,
     val gameSummary: GameSummary? = null,
-    val coachMessage: String = "Tap any Ivory piece to see where it can go!",
+    val lastEloUpdate: com.chesscub.engine.EloCalculator.EloUpdateResult? = null,
+    val analysisStatus: AnalysisStatus = AnalysisStatus.IDLE,
+    val analysisLines: List<AnalysisLine> = emptyList(),
+    val analysisDepth: Int = 3,
+    val coachMessage: String = "Select a piece to review its legal moves and tactical risks.",
 ) {
     val activeTrainingWheels: Boolean
         get() = if (board.sideToMove == PieceColor.WHITE) whiteTrainingWheels else blackTrainingWheels
@@ -113,7 +119,9 @@ class ChessBoardViewModel(
     private val undoStack = ArrayDeque<GameSnapshot>()
     private val moveHistory = mutableListOf<MoveRecord>()
     private var botJob: Job? = null
+    private var analysisJob: Job? = null
     private var botGeneration: Long = 0L
+    private var analysisGeneration: Long = 0L
     private var positionCounts = mutableMapOf<String, Int>().apply {
         put(initialBoard.toPositionKey(), 1)
     }
@@ -195,6 +203,8 @@ class ChessBoardViewModel(
     fun onUndo() {
         botGeneration++
         botJob?.cancel()
+        analysisJob?.cancel()
+        analysisGeneration++
         var prev = undoStack.removeLastOrNull() ?: return
         if (botProfile != null) {
             while (prev.board.sideToMove != humanColor && undoStack.isNotEmpty()) {
@@ -216,11 +226,14 @@ class ChessBoardViewModel(
                 activeCaptureEvent = null,
                 isBotThinking = false,
                 gameSummary = null,
+                lastEloUpdate = null,
+                analysisStatus = AnalysisStatus.CANCELED,
+                analysisLines = emptyList(),
                 whiteCaptured = prev.whiteCaptured,
                 blackCaptured = prev.blackCaptured,
                 canUndo = undoStack.isNotEmpty(),
                 moveCount = prev.moveCount,
-                coachMessage = "Oopsie! Let's try a different move.",
+                coachMessage = "Move undone. Reconsider the position and try a different line.",
             )
         }
     }
@@ -243,9 +256,9 @@ class ChessBoardViewModel(
             coached.firstOrNull { it.safety == tier }
         } ?: coached.first()
 
-        val pieceName = current.board[best.move.from]?.type?.kidName ?: "piece"
+        val pieceName = current.board[best.move.from]?.type?.displayName ?: "piece"
         val msg = "Try moving your $pieceName to ${best.move.to.toAlgebraic().uppercase()}! " +
-            (best.reasons.firstOrNull()?.toKidFriendlyText() ?: "")
+            (best.reasons.firstOrNull()?.toCoachingText() ?: "")
 
         val fromMoves = SafetyCoach.analyzeMovesFrom(current.board, best.move.from)
             .associateBy { it.move.to }
@@ -259,6 +272,66 @@ class ChessBoardViewModel(
             )
         }
         if (current.voiceEnabled) audio.speakHint(msg)
+    }
+
+    fun onAnalyzeRequested() {
+        if (isGameOver(_uiState.value.status)) return
+        analysisJob?.cancel()
+        val generation = ++analysisGeneration
+        val boardSnapshot = _uiState.value.board
+        val positionKey = boardSnapshot.toPositionKey()
+        val depth = _uiState.value.analysisDepth
+        _uiState.update {
+            it.copy(
+                analysisStatus = AnalysisStatus.SEARCHING,
+                analysisLines = emptyList(),
+            )
+        }
+        analysisJob = viewModelScope.launch {
+            val lines = withContext(aiDispatcher) {
+                ChessAiEngine.analyzeCandidates(
+                    board = boardSnapshot,
+                    depth = depth,
+                    lineCount = 3,
+                    timeBudgetMs = 600L,
+                    isCanceled = { generation != analysisGeneration || _uiState.value.board.toPositionKey() != positionKey },
+                )
+            }
+            if (generation != analysisGeneration || _uiState.value.board.toPositionKey() != positionKey) {
+                _uiState.update { it.copy(analysisStatus = AnalysisStatus.CANCELED) }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        analysisStatus = AnalysisStatus.COMPLETE,
+                        analysisLines = lines,
+                    )
+                }
+            }
+        }
+    }
+
+    fun onAnalysisDepthChanged(depth: Int) {
+        val safeDepth = depth.coerceIn(1, 4)
+        analysisJob?.cancel()
+        analysisGeneration++
+        _uiState.update {
+            it.copy(
+                analysisDepth = safeDepth,
+                analysisStatus = AnalysisStatus.IDLE,
+                analysisLines = emptyList(),
+            )
+        }
+    }
+
+    fun cancelAnalysis() {
+        analysisJob?.cancel()
+        analysisGeneration++
+        _uiState.update {
+            it.copy(
+                analysisStatus = AnalysisStatus.CANCELED,
+                analysisLines = emptyList(),
+            )
+        }
     }
 
     fun onToggleTrainingWheels(color: PieceColor) {
@@ -326,6 +399,8 @@ class ChessBoardViewModel(
     fun onNewGame() {
         botGeneration++
         botJob?.cancel()
+        analysisJob?.cancel()
+        analysisGeneration++
         undoStack.clear()
         moveHistory.clear()
         val start = if (botProfile != null) {
@@ -345,6 +420,8 @@ class ChessBoardViewModel(
                 tabletopFlip = it.tabletopFlip,
                 botName = botProfile?.name,
                 humanColor = humanColor,
+                analysisStatus = AnalysisStatus.CANCELED,
+                analysisLines = emptyList(),
             )
         }
         maybeTriggerBotTurn()
@@ -356,11 +433,11 @@ class ChessBoardViewModel(
         val byDest = coached.associateBy { it.move.to }
         val piece = current.board[square]
         val msg = if (byDest.isEmpty()) {
-            "This ${piece?.type?.kidName ?: "piece"} has no safe path right now. Try another!"
+            "The ${piece?.type?.displayName ?: "piece"} has no legal moves in this position."
         } else if (current.activeTrainingWheels) {
             "Green dots are safe! Watch out for amber triangles."
         } else {
-            "${piece?.type?.kidName ?: "Piece"} selected."
+            "${piece?.type?.displayName ?: "Piece"} selected. Review the highlighted moves."
         }
         _uiState.update {
             it.copy(
@@ -398,6 +475,8 @@ class ChessBoardViewModel(
     private fun executeMove(move: Move) {
         val current = _uiState.value
         val coachInfo = SafetyCoach.classifyMoveSafety(current.board, move)
+        analysisJob?.cancel()
+        analysisGeneration++
 
         undoStack.addLast(
             GameSnapshot(
@@ -433,6 +512,19 @@ class ChessBoardViewModel(
 
         val nextStatus = StandardChessEngine.evaluateStatus(nextBoard, positionCounts)
         val summary = if (isGameOver(nextStatus)) {
+            if (botProfile != null && settingsRepository != null) {
+                val actualScore = when (nextStatus) {
+                    is GameStatus.Checkmate -> if (nextStatus.winner == humanColor) 1.0 else 0.0
+                    else -> 0.5
+                }
+                viewModelScope.launch {
+                    val eloResult = settingsRepository.recordRatedGameResult(
+                        opponentElo = botProfile.approxElo,
+                        actualScore = actualScore,
+                    )
+                    _uiState.update { it.copy(lastEloUpdate = eloResult) }
+                }
+            }
             GameSummaryAnalyzer.analyze(moveHistory).also { analyzed ->
                 progressRepository?.saveCompletedGame(
                     modeLabel = botProfile?.name ?: "Pass & Play",
@@ -467,8 +559,8 @@ class ChessBoardViewModel(
             when {
                 nextStatus is GameStatus.Checkmate -> audio.playSound(SoundEffect.VICTORY)
                 nextStatus is GameStatus.Check -> audio.playSound(SoundEffect.CHECK)
-                capturedPiece != null && shouldShowCaptureTheatre && attackingPiece != null ->
-                    audio.playSound(SoundEffect.forCaptureBy(attackingPiece.type))
+                capturedPiece != null && shouldShowCaptureTheatre ->
+                    audio.playSound(SoundEffect.forCaptureBy(requireNotNull(attackingPiece).type))
                 capturedPiece != null -> audio.playSound(SoundEffect.CAPTURE)
                 move.isCastleKingside || move.isCastleQueenside -> audio.playSound(SoundEffect.CASTLE)
                 else -> audio.playSound(SoundEffect.MOVE)
@@ -492,18 +584,18 @@ class ChessBoardViewModel(
         val coachMsg = when (nextStatus) {
             is GameStatus.Checkmate -> {
                 val winner = if (nextStatus.winner == PieceColor.WHITE) "White" else "Black"
-                "Checkmate! $winner wins the royal crown!"
+                "Checkmate. $winner wins."
             }
-            GameStatus.Stalemate -> "It's a friendly Stalemate draw!"
+            GameStatus.Stalemate -> "Stalemate. No legal moves remain."
             GameStatus.DrawFiftyMove,
             GameStatus.DrawInsufficientMaterial,
-            GameStatus.DrawThreefoldRepetition -> "It's a friendly Draw!"
-            is GameStatus.Check -> "Roar! $turnLabel Lion King is in Check!"
+            GameStatus.DrawThreefoldRepetition -> "Draw by repetition."
+            is GameStatus.Check -> "$turnLabel king is in check."
             GameStatus.InProgress -> {
                 if (coachInfo.safety == MoveSafety.RISKY_UNDEFENDED && current.activeTrainingWheels) {
-                    coachInfo.reasons.firstOrNull()?.toKidFriendlyText() ?: "$turnLabel turn!"
+                    coachInfo.reasons.firstOrNull()?.toCoachingText() ?: "$turnLabel turn."
                 } else {
-                    "$turnLabel turn! Tap any piece to move."
+                    "$turnLabel turn. Select a piece to continue."
                 }
             }
         }
@@ -527,6 +619,8 @@ class ChessBoardViewModel(
                 canUndo = true,
                 moveCount = current.moveCount + 1,
                 gameSummary = summary,
+                analysisStatus = AnalysisStatus.CANCELED,
+                analysisLines = emptyList(),
                 coachMessage = coachMsg,
             )
         }
@@ -579,5 +673,7 @@ class ChessBoardViewModel(
         super.onCleared()
         botGeneration++
         botJob?.cancel()
+        analysisJob?.cancel()
+        analysisGeneration++
     }
 }

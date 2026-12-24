@@ -1,7 +1,7 @@
 package com.chesscub.engine
 
 /**
- * Defines board geometry for standard 8x8 chess as well as 4x4–6x6 Cub Academy mini-boards.
+ * Defines board geometry for standard 8x8 chess as well as compact training boards.
  */
 data class BoardDimensions(
     val rows: Int = 8,

@@ -46,7 +46,7 @@ import com.chesscub.app.audio.SoundEffect
 import com.chesscub.app.feature.board.ChessPieceArt
 import com.chesscub.app.theme.MeadowGreen
 import com.chesscub.app.theme.SafeEmerald
-import com.chesscub.app.theme.StorybookWood
+import com.chesscub.app.theme.LabAccent
 import com.chesscub.app.theme.SunnyGold
 import com.chesscub.app.theme.WarmSand
 import com.chesscub.data.AcademyProgressRepository
@@ -77,7 +77,7 @@ fun BoardSetupPuzzleScreen(
     var selectedType by remember { mutableStateOf<PieceType?>(PieceType.ROOK) }
     var mistakes by remember { mutableIntStateOf(0) }
     var coachTip by remember {
-        mutableStateOf("Place the Ivory Royal Team on Row 1! Hint: Elephants go in the corners, and Queen loves her own light square (d1)!")
+        mutableStateOf("Set up the white back rank. Start with the rooks in the corners, then place the queen on her matching-color square (d1).")
     }
 
     val remainingCounts = remember(placed) {
@@ -111,7 +111,7 @@ fun BoardSetupPuzzleScreen(
                 Surface(
                     modifier = Modifier.size(side).aspectRatio(1f),
                     shape = RoundedCornerShape(16.dp),
-                    color = StorybookWood,
+                    color = LabAccent,
                     shadowElevation = 6.dp,
                 ) {
                     Column(
@@ -148,7 +148,7 @@ fun BoardSetupPuzzleScreen(
                                                     audio.playSound(SoundEffect.MOVE)
                                                     val nextPlaced = placed + (col to chosen)
                                                     placed = nextPlaced
-                                                    coachTip = "Spot on! ${chosen.kidName} belongs on ${Square(0, col).toAlgebraic()}!"
+                                                    coachTip = "Correct: the ${chosen.displayName.lowercase()} belongs on ${Square(0, col).toAlgebraic()}."
                                                     val nextRemaining = PieceType.entries.firstOrNull { t ->
                                                         t != PieceType.PAWN && (nextPlaced.values.count { it == t } < if (t == PieceType.QUEEN || t == PieceType.KING) 1 else 2)
                                                     }
@@ -166,11 +166,11 @@ fun BoardSetupPuzzleScreen(
                                                     mistakes++
                                                     audio.playSound(SoundEffect.OOPS)
                                                     coachTip = when (chosen) {
-                                                        PieceType.QUEEN -> "Remember: Queen loves her own color (light square d1)!"
-                                                        PieceType.KING -> "The Lion King stands right next to the Queen on e1!"
-                                                        PieceType.ROOK -> "Elephants guard the far corners (a1 and h1)!"
-                                                        PieceType.KNIGHT -> "Horses stand right next to the corner Elephants (b1 and g1)!"
-                                                        PieceType.BISHOP -> "Wizards stand beside the Royal Couple (c1 and f1)!"
+                                                        PieceType.QUEEN -> "The queen starts on her matching-color square: d1."
+                                                        PieceType.KING -> "The king stands beside the queen on e1."
+                                                        PieceType.ROOK -> "The rooks occupy the corners: a1 and h1."
+                                                        PieceType.KNIGHT -> "The knights stand next to the rooks: b1 and g1."
+                                                        PieceType.BISHOP -> "The bishops stand between the knights and queen: c1 and f1."
                                                         PieceType.PAWN -> ""
                                                     }
                                                 }
@@ -184,7 +184,7 @@ fun BoardSetupPuzzleScreen(
                                             Text(
                                                 text = "${'a' + col}1",
                                                 fontSize = 8.sp,
-                                                color = if (isLight) StorybookWood.copy(alpha = 0.55f) else WarmSand.copy(alpha = 0.7f),
+                                                color = if (isLight) LabAccent.copy(alpha = 0.55f) else WarmSand.copy(alpha = 0.7f),
                                                 modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp),
                                             )
                                         }
@@ -221,7 +221,7 @@ fun BoardSetupPuzzleScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             ChessPieceArt(piece = Piece(PieceColor.WHITE, type), modifier = Modifier.size(34.dp))
-                            Text("${type.kidName} ($left)", fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${type.displayName} ($left)", fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -245,7 +245,7 @@ fun BoardSetupPuzzleScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         TextButton(onClick = onBackClick) { Text("Map", fontWeight = FontWeight.SemiBold) }
-                        Text("Build the Kingdom Board!", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Board Setup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         TextButton(
                             onClick = {
                                 placed = emptyMap()
@@ -282,7 +282,7 @@ fun BoardSetupPuzzleScreen(
                         Text("Map", fontWeight = FontWeight.SemiBold)
                     }
                     Text(
-                        text = "Build the Kingdom Board!",
+                        text = "Board Setup",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -333,7 +333,7 @@ fun BoardSetupPuzzleScreen(
         AlertDialog(
             onDismissRequest = {},
             title = { Text("Board Ready! ${"★".repeat(stars)}", fontWeight = FontWeight.Bold) },
-            text = { Text("You set up the entire Royal Kingdom with only $mistakes oopsie(s)!") },
+        text = { Text("You completed the starting position with $mistakes correction(s).") },
             confirmButton = {
                 Button(onClick = onBackClick) {
                     Text("Back to Academy")

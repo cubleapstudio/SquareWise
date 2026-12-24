@@ -73,11 +73,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chesscub.app.feature.animations.CaptureTheatreOverlay
 import com.chesscub.app.theme.AmberAlert
-import com.chesscub.app.theme.ChessCubTheme
+import com.chesscub.app.theme.ChessLabTheme
 import com.chesscub.app.theme.CoralCheck
 import com.chesscub.app.theme.MeadowGreen
 import com.chesscub.app.theme.SafeEmerald
-import com.chesscub.app.theme.StorybookWood
+import com.chesscub.app.theme.LabAccent
 import com.chesscub.app.theme.SunnyGold
 import com.chesscub.app.theme.WarmSand
 import com.chesscub.data.CaptureAnimationMode
@@ -88,6 +88,8 @@ import com.chesscub.engine.Piece
 import com.chesscub.engine.PieceColor
 import com.chesscub.engine.PieceType
 import com.chesscub.engine.Square
+import com.chesscub.engine.ai.AnalysisStatus
+import com.chesscub.engine.ai.AnalysisLine
 import kotlin.math.roundToInt
 
 @Composable
@@ -105,6 +107,9 @@ fun ChessBoardRoute(
         onDismissPromotion = viewModel::onDismissPromotion,
         onUndo = viewModel::onUndo,
         onHint = viewModel::onHintRequested,
+        onAnalyze = viewModel::onAnalyzeRequested,
+        onCancelAnalysis = viewModel::cancelAnalysis,
+        onAnalysisDepthChanged = viewModel::onAnalysisDepthChanged,
         onNewGame = viewModel::onNewGame,
         onToggleTrainingWheels = viewModel::onToggleTrainingWheels,
         onToggleSound = viewModel::onToggleSound,
@@ -126,6 +131,9 @@ fun ChessBoardScreen(
     onDismissPromotion: () -> Unit,
     onUndo: () -> Unit,
     onHint: () -> Unit,
+    onAnalyze: () -> Unit,
+    onCancelAnalysis: () -> Unit,
+    onAnalysisDepthChanged: (Int) -> Unit,
     onNewGame: () -> Unit,
     onToggleTrainingWheels: (PieceColor) -> Unit,
     onToggleSound: () -> Unit,
@@ -136,16 +144,16 @@ fun ChessBoardScreen(
     onBackClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val titleText = state.botName?.let { "Vs. $it" } ?: "Pass & Play"
+    val titleText = state.botName?.let { "Practice vs. $it" } ?: "Two-Player Match"
     val blackLabel = when {
         state.botName != null && state.humanColor == PieceColor.WHITE -> state.botName
-        state.botName != null && state.humanColor == PieceColor.BLACK -> "You (Midnight)"
-        else -> "Midnight Team"
+        state.botName != null && state.humanColor == PieceColor.BLACK -> "You (Black)"
+        else -> "Black"
     }
     val whiteLabel = when {
         state.botName != null && state.humanColor == PieceColor.BLACK -> state.botName
-        state.botName != null && state.humanColor == PieceColor.WHITE -> "You (Ivory)"
-        else -> "Ivory Team"
+        state.botName != null && state.humanColor == PieceColor.WHITE -> "You (White)"
+        else -> "White"
     }
 
     BoxWithConstraints(
@@ -213,11 +221,21 @@ fun ChessBoardScreen(
                         trainingWheelsOn = state.whiteTrainingWheels,
                         onToggleTrainingWheels = { onToggleTrainingWheels(PieceColor.WHITE) },
                     )
-                    CubbyCoachCard(
+                    CoachCard(
                         message = state.coachMessage,
                         canUndo = state.canUndo,
                         onUndo = onUndo,
                         onHint = onHint,
+                        onAnalyze = onAnalyze,
+                        analysisStatus = state.analysisStatus,
+                        onCancelAnalysis = onCancelAnalysis,
+                    )
+                    AnalysisCard(
+                        status = state.analysisStatus,
+                        lines = state.analysisLines,
+                        depth = state.analysisDepth,
+                        onDepthChanged = onAnalysisDepthChanged,
+                        onCancel = onCancelAnalysis,
                     )
                 }
             }
@@ -283,11 +301,21 @@ fun ChessBoardScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                CubbyCoachCard(
+                CoachCard(
                     message = state.coachMessage,
                     canUndo = state.canUndo,
                     onUndo = onUndo,
                     onHint = onHint,
+                    onAnalyze = onAnalyze,
+                    analysisStatus = state.analysisStatus,
+                    onCancelAnalysis = onCancelAnalysis,
+                )
+                AnalysisCard(
+                    status = state.analysisStatus,
+                    lines = state.analysisLines,
+                    depth = state.analysisDepth,
+                    onDepthChanged = onAnalysisDepthChanged,
+                    onCancel = onCancelAnalysis,
                 )
             }
         }
@@ -316,6 +344,7 @@ fun ChessBoardScreen(
         GameOverDialog(
             status = state.status,
             summary = state.gameSummary,
+            eloUpdate = state.lastEloUpdate,
             onPlayAgain = onNewGame,
         )
     }
@@ -508,7 +537,7 @@ private fun InteractiveChessBoard(
     Surface(
         modifier = modifier.aspectRatio(cols.toFloat() / rows.toFloat()),
         shape = RoundedCornerShape(16.dp),
-        color = StorybookWood,
+        color = LabAccent,
         shadowElevation = 6.dp,
     ) {
         BoxWithConstraints(
@@ -548,9 +577,17 @@ private fun InteractiveChessBoard(
                                     .background(bgColor)
                                     .testTag("square_${sq.toAlgebraic()}")
                                     .semantics {
-                                        val pieceDesc = piece?.let { "${it.color.name.lowercase()} ${it.type.kidName}" }
+                                        val pieceDesc = piece?.let { "${it.color.name.lowercase()} ${it.type.displayName}" }
                                             ?: "empty"
-                                        contentDescription = "${sq.toAlgebraic()}, $pieceDesc"
+                                        val stateDesc = buildList {
+                                            if (isSelected) add("selected")
+                                            if (isCheckedKing) add("check")
+                                            if (isHint) add("hint")
+                                            if (isLastMove) add("last move")
+                                            if (coachingInfo != null) add(coachingInfo.safety.name.lowercase().replace('_', ' '))
+                                        }.joinToString(", ")
+                                        contentDescription = "${sq.toAlgebraic()}, $pieceDesc" +
+                                            if (stateDesc.isBlank()) "" else ", $stateDesc"
                                     }
                                     .clickable {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -591,13 +628,13 @@ private fun InteractiveChessBoard(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                // Subtle edge coordinates for kids learning notation
+                                // Subtle edge coordinates for notation practice
                                 if (col == 0) {
                                     Text(
                                         text = "${row + 1}",
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (isLight) StorybookWood.copy(alpha = 0.6f) else WarmSand.copy(alpha = 0.8f),
+                                        color = if (isLight) LabAccent.copy(alpha = 0.6f) else WarmSand.copy(alpha = 0.8f),
                                         modifier = Modifier.align(Alignment.TopStart).padding(2.dp),
                                     )
                                 }
@@ -606,7 +643,7 @@ private fun InteractiveChessBoard(
                                         text = "${'a' + col}",
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (isLight) StorybookWood.copy(alpha = 0.6f) else WarmSand.copy(alpha = 0.8f),
+                                        color = if (isLight) LabAccent.copy(alpha = 0.6f) else WarmSand.copy(alpha = 0.8f),
                                         modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp),
                                     )
                                 }
@@ -733,11 +770,109 @@ private fun SafetyCoachOverlay(
 }
 
 @Composable
-private fun CubbyCoachCard(
+private fun AnalysisCard(
+    status: AnalysisStatus,
+    lines: List<AnalysisLine>,
+    depth: Int,
+    onDepthChanged: (Int) -> Unit,
+    onCancel: () -> Unit,
+) {
+    if (status == AnalysisStatus.IDLE && lines.isEmpty()) return
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, LabAccent.copy(alpha = 0.6f)),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Candidate lines",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    (1..4).forEach { candidateDepth ->
+                        FilterChip(
+                            selected = depth == candidateDepth,
+                            onClick = { onDepthChanged(candidateDepth) },
+                            label = { Text("D$candidateDepth", fontSize = 10.sp) },
+                        )
+                    }
+                }
+            }
+
+            when (status) {
+                AnalysisStatus.SEARCHING -> {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Searching depth $depth...", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = onCancel) { Text("Stop") }
+                    }
+                }
+                AnalysisStatus.CANCELED -> Text(
+                    "Analysis canceled.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                AnalysisStatus.COMPLETE -> {
+                    if (lines.isEmpty()) {
+                        Text(
+                            "No legal candidate lines.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        lines.forEachIndexed { index, line ->
+                            val scoreText = line.mateIn?.let { mate ->
+                                if (mate > 0) "Mate in $mate" else "Mated in ${-mate}"
+                            } ?: formatAnalysisScore(line.scoreCp)
+                            val route = line.moves.joinToString(" ") { it.toUci() }
+                            Text(
+                                text = "${index + 1}. ${line.move.toUci()}  ·  $scoreText",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = route,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                AnalysisStatus.IDLE -> Unit
+            }
+        }
+    }
+}
+
+private fun formatAnalysisScore(scoreCp: Int): String {
+    val sign = if (scoreCp > 0) "+" else ""
+    val pawns = scoreCp / 100.0
+    return "$sign${"%.2f".format(pawns)}"
+}
+
+@Composable
+private fun CoachCard(
     message: String,
     canUndo: Boolean,
     onUndo: () -> Unit,
     onHint: () -> Unit,
+    onAnalyze: () -> Unit,
+    analysisStatus: AnalysisStatus,
+    onCancelAnalysis: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -778,6 +913,18 @@ private fun CubbyCoachCard(
             ) {
                 Text("Hint", fontSize = 11.sp, maxLines = 1)
             }
+            Spacer(modifier = Modifier.width(4.dp))
+            FilledTonalButton(
+                onClick = if (analysisStatus == AnalysisStatus.SEARCHING) onCancelAnalysis else onAnalyze,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                modifier = Modifier.testTag("btn_analyze"),
+            ) {
+                Text(
+                    if (analysisStatus == AnalysisStatus.SEARCHING) "Stop" else "Analyze",
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -790,10 +937,10 @@ private fun PromotionPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Soldier Promoted!", fontWeight = FontWeight.Bold) },
+        title = { Text("Pawn Promotion", fontWeight = FontWeight.Bold) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Choose who your Soldier transforms into:")
+                Text("Choose the piece for your promotion:")
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -815,7 +962,7 @@ private fun PromotionPickerDialog(
                                     piece = Piece(color, type),
                                     modifier = Modifier.size(44.dp),
                                 )
-                                Text(type.kidName, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(type.displayName, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -830,15 +977,16 @@ private fun PromotionPickerDialog(
 private fun GameOverDialog(
     status: GameStatus,
     summary: GameSummary?,
+    eloUpdate: com.chesscub.engine.EloCalculator.EloUpdateResult?,
     onPlayAgain: () -> Unit,
 ) {
     val (title, body) = when (status) {
         is GameStatus.Checkmate -> {
-            val winner = if (status.winner == PieceColor.WHITE) "Ivory Team" else "Midnight Team"
-            "Checkmate!" to "Hooray! $winner won the royal crown!"
+            val winner = if (status.winner == PieceColor.WHITE) "White" else "Black"
+            "Checkmate" to "$winner wins."
         }
-        GameStatus.Stalemate -> "Friendly Draw!" to "The Lion King has no moves left — it's a Stalemate tie!"
-        else -> "Friendly Draw!" to "Great game! Ready for another adventure?"
+        GameStatus.Stalemate -> "Stalemate" to "No legal moves remain, and the side to move is not in check."
+        else -> "Draw" to "The game is drawn. Review the turning points and try again."
     }
     AlertDialog(
         onDismissRequest = {},
@@ -846,6 +994,32 @@ private fun GameOverDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(body)
+                if (eloUpdate != null) {
+                    val deltaSign = if (eloUpdate.delta >= 0) "+" else ""
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Player Rating",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            Text(
+                                text = "${eloUpdate.newElo} ELO ($deltaSign${eloUpdate.delta})",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
+                }
                 if (summary != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -904,7 +1078,7 @@ private fun GameOverDialog(
 @Preview(showBackground = true)
 @Composable
 private fun ChessBoardScreenPreview() {
-    ChessCubTheme {
+    ChessLabTheme {
         ChessBoardScreen(
             state = BoardUiState(),
             onSquareTapped = {},
@@ -913,6 +1087,9 @@ private fun ChessBoardScreenPreview() {
             onDismissPromotion = {},
             onUndo = {},
             onHint = {},
+            onAnalyze = {},
+            onCancelAnalysis = {},
+            onAnalysisDepthChanged = {},
             onNewGame = {},
             onToggleTrainingWheels = {},
             onToggleSound = {},

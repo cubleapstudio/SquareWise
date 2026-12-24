@@ -1,0 +1,1 @@
+Offline-first chess training, tactics, custom engine opponents, and match analysis.

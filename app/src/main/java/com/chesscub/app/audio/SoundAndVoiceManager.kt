@@ -114,7 +114,7 @@ class AndroidSoundAndVoiceManager(
 
     override fun speakHint(text: String) {
         if (released.get() || !voiceEnabled || !ttsReady.get() || text.isBlank()) return
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cubby_hint")
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "coach_hint")
     }
 
     override fun release() {

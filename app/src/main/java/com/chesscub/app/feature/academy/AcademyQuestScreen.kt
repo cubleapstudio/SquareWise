@@ -54,11 +54,11 @@ import com.chesscub.app.feature.animations.CaptureTheatreOverlay
 import com.chesscub.app.feature.board.ChessPieceArt
 import com.chesscub.app.theme.MeadowGreen
 import com.chesscub.app.theme.SafeEmerald
-import com.chesscub.app.theme.StorybookWood
+import com.chesscub.app.theme.LabAccent
 import com.chesscub.app.theme.SunnyGold
 import com.chesscub.app.theme.WarmSand
 import com.chesscub.data.AcademyProgressRepository
-import com.chesscub.engine.CubAcademyCurriculum
+import com.chesscub.engine.LearningCurriculum
 import com.chesscub.engine.Move
 import com.chesscub.engine.Piece
 import com.chesscub.engine.PieceColor
@@ -78,7 +78,7 @@ fun AcademyQuestScreen(
     modifier: Modifier = Modifier,
 ) {
     val definition = remember(questId) {
-        CubAcademyCurriculum.findQuestById(questId) ?: CubAcademyCurriculum.worlds.first().quests.first()
+        LearningCurriculum.findQuestById(questId) ?: LearningCurriculum.worlds.first().quests.first()
     }
     var resetCounter by remember(questId) { mutableIntStateOf(0) }
     val session = remember(questId, resetCounter) { QuestSession(definition) }
@@ -118,7 +118,7 @@ fun AcademyQuestScreen(
                         .size(side)
                         .aspectRatio(dims.cols.toFloat() / dims.rows.toFloat()),
                     shape = RoundedCornerShape(16.dp),
-                    color = StorybookWood,
+                    color = LabAccent,
                     shadowElevation = 6.dp,
                 ) {
                     Column(
@@ -193,6 +193,7 @@ fun AcademyQuestScreen(
                                                     if (earned > 0) {
                                                         progressRepo.recordQuestStars(definition.id, earned)
                                                     }
+                                                    progressRepo.recordQuestAttempt(definition.id, earned)
                                                 } else if (piece != null && piece.color == questState.board.sideToMove) {
                                                     val moves = session.legalMovesFrom(sq)
                                                     val byDest = moves.associateBy { it.to }
@@ -366,7 +367,7 @@ fun AcademyQuestScreen(
     }
 
     if (activeCapture == null && questState.outcome != QuestOutcome.IN_PROGRESS) {
-        val nextQuest = CubAcademyCurriculum.nextQuestAfter(definition.id)
+        val nextQuest = LearningCurriculum.nextQuestAfter(definition.id)
         val wonStars = when (questState.outcome) {
             QuestOutcome.WON_THREE_STARS -> 3
             QuestOutcome.WON_TWO_STARS -> 2

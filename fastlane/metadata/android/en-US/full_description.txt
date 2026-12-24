@@ -1,0 +1,10 @@
+SquareWise is an offline-first chess laboratory by Cub Leap Studio designed for deliberate practice, custom engine training, and steady improvement.
+
+Features:
+* Learning Path: Structured lessons covering rules, tactics, calculation, spaced repetition, and practical endgames.
+* Practice vs. Engine: Play against preset opponents or tune a Custom Engine by target ELO (200-2200), search depth, error rate, and playing style.
+* Player Rating: Track your ELO rating and win/draw/loss record across rated engine games.
+* Play a Match: Two-player pass-and-play on one device with optional move safety coaching.
+* Review Decisions: Inspect turning points, blunders, and saved games with PGN import/export.
+
+100% free, open source, offline-first, and free of ads, tracking, or proprietary services.

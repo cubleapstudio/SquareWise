@@ -16,6 +16,50 @@ import kotlin.system.measureTimeMillis
 class ChessAiEngineTest {
 
     @Test
+    fun `candidate analysis returns mate in one first`() {
+        val board = ChessBoard.fromFen("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1")
+        val lines = ChessAiEngine.analyzeCandidates(
+            board = board,
+            depth = 2,
+            lineCount = 3,
+            timeBudgetMs = 200L,
+        )
+
+        assertTrue(lines.isNotEmpty())
+        assertEquals("a1a8", lines.first().move.toUci())
+        assertTrue(lines.first().mateIn != null)
+        assertTrue(lines.first().moves.first().toUci() == "a1a8")
+    }
+
+    @Test
+    fun `candidate analysis finds undefended queen capture`() {
+        val board = ChessBoard.fromFen("4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1")
+        val lines = ChessAiEngine.analyzeCandidates(
+            board = board,
+            depth = 2,
+            lineCount = 3,
+            timeBudgetMs = 200L,
+        )
+
+        assertTrue(lines.isNotEmpty())
+        assertEquals("d1d5", lines.first().move.toUci())
+    }
+
+    @Test
+    fun `candidate analysis respects cancellation`() {
+        val board = ChessBoard.fromFen("r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 0 5")
+        val lines = ChessAiEngine.analyzeCandidates(
+            board = board,
+            depth = 4,
+            lineCount = 3,
+            timeBudgetMs = 2_000L,
+            isCanceled = { true },
+        )
+
+        assertTrue(lines.isEmpty())
+    }
+
+    @Test
     fun `wise owl finds mate in one`() {
         val board = ChessBoard.fromFen("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1")
         val move = ChessAiEngine.chooseMove(board, BotRoster.WISE_OWL)

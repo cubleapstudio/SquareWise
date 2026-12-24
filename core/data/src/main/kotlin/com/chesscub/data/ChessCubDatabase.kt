@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "player_profiles")
@@ -43,8 +45,23 @@ data class SavedGameEntity(
     val createdAtEpochMs: Long,
 )
 
+@Entity(
+    tableName = "spaced_repetition",
+    primaryKeys = ["profileId", "motifId"],
+)
+data class SpacedRepetitionEntity(
+    val profileId: String,
+    val motifId: String,
+    val intervalDays: Int,
+    val lapses: Int,
+    val successfulReviews: Int,
+    val dueAtEpochMs: Long,
+    val lastResult: String,
+    val updatedAtEpochMs: Long,
+)
+
 @Dao
-interface ChessCubDao {
+interface ChessLabDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertProfileIfMissing(profile: PlayerProfileEntity)
 
@@ -57,8 +74,17 @@ interface ChessCubDao {
     @Insert
     suspend fun insertSavedGame(game: SavedGameEntity)
 
-    @Query("SELECT * FROM saved_games WHERE profileId = :profileId ORDER BY createdAtEpochMs DESC LIMIT 25")
+    @Query("SELECT * FROM saved_games WHERE profileId = :profileId ORDER BY createdAtEpochMs DESC LIMIT 200")
     fun observeRecentGames(profileId: String): Flow<List<SavedGameEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSpacedRepetition(entry: SpacedRepetitionEntity)
+
+    @Query("SELECT * FROM spaced_repetition WHERE profileId = :profileId")
+    fun observeSpacedRepetition(profileId: String): Flow<List<SpacedRepetitionEntity>>
+
+    @Query("SELECT * FROM spaced_repetition WHERE profileId = :profileId AND dueAtEpochMs <= :nowEpochMs ORDER BY dueAtEpochMs ASC")
+    fun observeDueSpacedRepetition(profileId: String, nowEpochMs: Long): Flow<List<SpacedRepetitionEntity>>
 }
 
 @Database(
@@ -66,19 +92,63 @@ interface ChessCubDao {
         PlayerProfileEntity::class,
         QuestProgressEntity::class,
         SavedGameEntity::class,
+        SpacedRepetitionEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
-abstract class ChessCubDatabase : RoomDatabase() {
-    abstract fun dao(): ChessCubDao
+abstract class ChessLabDatabase : RoomDatabase() {
+    abstract fun dao(): ChessLabDao
 
     companion object {
-        fun create(context: Context): ChessCubDatabase =
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS spaced_repetition (
+                        profileId TEXT NOT NULL,
+                        motifId TEXT NOT NULL,
+                        intervalDays INTEGER NOT NULL,
+                        lapses INTEGER NOT NULL,
+                        successfulReviews INTEGER NOT NULL,
+                        dueAtEpochMs INTEGER NOT NULL,
+                        lastResult TEXT NOT NULL,
+                        updatedAtEpochMs INTEGER NOT NULL,
+                        PRIMARY KEY(profileId, motifId)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        fun create(context: Context): ChessLabDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
-                ChessCubDatabase::class.java,
+                ChessLabDatabase::class.java,
                 "chess_cub.db",
-            ).build()
+            )
+                .addMigrations(MIGRATION_1_2)
+                .addCallback(
+                    object : RoomDatabase.Callback() {
+                        override fun onOpen(db: SupportSQLiteDatabase) {
+                            db.execSQL(
+                                """
+                                CREATE TABLE IF NOT EXISTS spaced_repetition (
+                                    profileId TEXT NOT NULL,
+                                    motifId TEXT NOT NULL,
+                                    intervalDays INTEGER NOT NULL,
+                                    lapses INTEGER NOT NULL,
+                                    successfulReviews INTEGER NOT NULL,
+                                    dueAtEpochMs INTEGER NOT NULL,
+                                    lastResult TEXT NOT NULL,
+                                    updatedAtEpochMs INTEGER NOT NULL,
+                                    PRIMARY KEY(profileId, motifId)
+                                )
+                                """.trimIndent()
+                            )
+                        }
+                    },
+                )
+                .build()
     }
 }

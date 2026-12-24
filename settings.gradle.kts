@@ -29,7 +29,7 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-rootProject.name = "Chess Cub"
+rootProject.name = "SquareWise"
 include(":app")
 include(":core:engine")
 include(":core:data")

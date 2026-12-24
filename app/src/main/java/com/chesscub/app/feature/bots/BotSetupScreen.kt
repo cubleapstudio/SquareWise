@@ -44,8 +44,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chesscub.app.feature.board.ChessPieceArt
-import com.chesscub.app.theme.ChessCubTheme
+import com.chesscub.app.theme.ChessLabTheme
 import com.chesscub.app.theme.SunnyGold
+import com.chesscub.engine.EloCalculator
 import com.chesscub.engine.Piece
 import com.chesscub.engine.PieceColor
 import com.chesscub.engine.ai.BotPlayStyle
@@ -57,24 +58,25 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BotSetupScreen(
-    kingdomPassUnlocked: Boolean = true,
     onBackClick: () -> Unit,
-    onRequirePass: () -> Unit = {},
     onStartMatch: (
         botId: String,
         humanColor: PieceColor,
         handicap: PieceHandicap,
         useCustomLab: Boolean,
+        customElo: Int,
         customDepth: Int,
         customBlunder: Float,
         customStyle: BotPlayStyle,
     ) -> Unit,
     modifier: Modifier = Modifier,
+    playerElo: Int = EloCalculator.DEFAULT_PLAYER_ELO,
 ) {
     var selectedBot by remember { mutableStateOf(BotRoster.SLEEPY_TURTLE) }
     var humanColor by remember { mutableStateOf(PieceColor.WHITE) }
     var handicap by remember { mutableStateOf(PieceHandicap.NONE) }
     var useCustomLab by remember { mutableStateOf(false) }
+    var customElo by remember { mutableIntStateOf(selectedBot.approxElo) }
     var customDepth by remember { mutableIntStateOf(selectedBot.searchDepth) }
     var customBlunder by remember { mutableFloatStateOf(selectedBot.blunderChance) }
     var customStyle by remember { mutableStateOf(selectedBot.playStyle) }
@@ -94,11 +96,22 @@ fun BotSetupScreen(
                 Text("Home", fontWeight = FontWeight.SemiBold)
             }
             Text(
-                text = "Choose Your Opponent",
+                text = "Choose Opponent",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(modifier = Modifier.width(48.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Text(
+                    text = "$playerElo ELO",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
         }
 
         Column(
@@ -108,20 +121,15 @@ fun BotSetupScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             BotRoster.ALL_BOTS.forEach { bot ->
-                val isUnlocked = bot.isFree || kingdomPassUnlocked
                 BotPersonaCard(
                     bot = bot,
-                    isUnlocked = isUnlocked,
                     isSelected = selectedBot.id == bot.id,
                     onClick = {
-                        if (isUnlocked) {
-                            selectedBot = bot
-                            customDepth = bot.searchDepth
-                            customBlunder = bot.blunderChance
-                            customStyle = bot.playStyle
-                        } else {
-                            onRequirePass()
-                        }
+                        selectedBot = bot
+                        customElo = bot.approxElo
+                        customDepth = bot.searchDepth
+                        customBlunder = bot.blunderChance
+                        customStyle = bot.playStyle
                     },
                 )
             }
@@ -161,13 +169,13 @@ fun BotSetupScreen(
                 FilterChip(
                     selected = humanColor == PieceColor.WHITE,
                     onClick = { humanColor = PieceColor.WHITE },
-                    label = { Text("Play Ivory (First)") },
+                    label = { Text("Play White (First)") },
                     modifier = Modifier.weight(1f),
                 )
                 FilterChip(
                     selected = humanColor == PieceColor.BLACK,
                     onClick = { humanColor = PieceColor.BLACK },
-                    label = { Text("Play Midnight (Second)") },
+                    label = { Text("Play Black (Second)") },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -187,12 +195,12 @@ fun BotSetupScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Custom Bot Lab",
+                                text = "Custom Engine",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "Fine-tune skill depth, oops rate & style",
+                                text = "Tune search depth, error rate, and playing style",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                             )
@@ -200,11 +208,7 @@ fun BotSetupScreen(
                         Switch(
                             checked = useCustomLab,
                             onCheckedChange = { wantCustom ->
-                                if (wantCustom && !kingdomPassUnlocked) {
-                                    onRequirePass()
-                                } else {
-                                    useCustomLab = wantCustom
-                                }
+                                useCustomLab = wantCustom
                             },
                             modifier = Modifier.testTag("switch_custom_lab"),
                         )
@@ -212,6 +216,25 @@ fun BotSetupScreen(
 
                     if (useCustomLab) {
                         Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "Target ELO: $customElo",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Slider(
+                            value = customElo.toFloat(),
+                            onValueChange = { raw ->
+                                val stepped = ((raw / 50f).roundToInt() * 50).coerceIn(200, 2200)
+                                customElo = stepped
+                                val preset = EloCalculator.presetForTargetElo(stepped)
+                                customDepth = preset.searchDepth
+                                customBlunder = preset.blunderChance
+                            },
+                            valueRange = 200f..2200f,
+                            steps = 39,
+                            modifier = Modifier.testTag("slider_custom_elo"),
+                        )
+
                         Text("Skill Depth: $customDepth", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Slider(
                             value = customDepth.toFloat(),
@@ -221,7 +244,7 @@ fun BotSetupScreen(
                         )
 
                         Text(
-                            text = "Oops / Blunder Rate: ${(customBlunder * 100).roundToInt()}%",
+                            text = "Error Rate: ${(customBlunder * 100).roundToInt()}%",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -255,6 +278,7 @@ fun BotSetupScreen(
                     humanColor,
                     handicap,
                     useCustomLab,
+                    customElo,
                     customDepth,
                     customBlunder,
                     customStyle,
@@ -266,8 +290,13 @@ fun BotSetupScreen(
                 .testTag("btn_start_bot_match"),
             shape = RoundedCornerShape(18.dp),
         ) {
+            val buttonLabel = if (useCustomLab) {
+                "Start Match vs. Custom ($customElo ELO)"
+            } else {
+                "Start Match vs. ${selectedBot.name}"
+            }
             Text(
-                text = "Start Match vs. ${selectedBot.name}",
+                text = buttonLabel,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -278,7 +307,6 @@ fun BotSetupScreen(
 @Composable
 private fun BotPersonaCard(
     bot: BotProfile,
-    isUnlocked: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -315,27 +343,13 @@ private fun BotPersonaCard(
                     )
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = SunnyGold.copy(alpha = 0.25f),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
                     ) {
                         Text(
                             text = "~${bot.approxElo} ELO",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isUnlocked) Color(0xFF1E9E5A).copy(alpha = 0.18f) else Color(0xFF6B4423).copy(alpha = 0.15f),
-                    ) {
-                        Text(
-                            text = when {
-                                bot.isFree -> "FREE"
-                                isUnlocked -> "UNLOCKED"
-                                else -> "LOCKED"
-                            },
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
@@ -354,10 +368,10 @@ private fun BotPersonaCard(
 @Preview(showBackground = true)
 @Composable
 private fun BotSetupScreenPreview() {
-    ChessCubTheme {
+    ChessLabTheme {
         BotSetupScreen(
             onBackClick = {},
-            onStartMatch = { _, _, _, _, _, _, _ -> },
+            onStartMatch = { _, _, _, _, _, _, _, _ -> },
         )
     }
 }

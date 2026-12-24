@@ -37,7 +37,7 @@ import com.chesscub.app.theme.SafeEmerald
 import com.chesscub.app.theme.SunnyGold
 import com.chesscub.data.AcademyProgressRepository
 import com.chesscub.engine.AcademyWorld
-import com.chesscub.engine.CubAcademyCurriculum
+import com.chesscub.engine.LearningCurriculum
 import com.chesscub.engine.Piece
 import com.chesscub.engine.PieceColor
 import com.chesscub.engine.PieceType
@@ -49,11 +49,15 @@ fun AcademyMapScreen(
     onBackClick: () -> Unit,
     onOpenBoardSetup: () -> Unit,
     onOpenQuest: (String) -> Unit,
-    onRequirePass: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val progress by progressRepo.progress.collectAsStateWithLifecycle()
-    val maxStars = CubAcademyCurriculum.worlds.sumOf { it.quests.size * 3 } + 3
+    val dueReviews by progressRepo.dueSpacedReviews.collectAsStateWithLifecycle()
+    val maxStars = LearningCurriculum.worlds.sumOf { it.quests.size * 3 } + 3
+    val recommendedQuest = LearningCurriculum.worlds
+        .asSequence()
+        .flatMap { it.quests.asSequence() }
+        .firstOrNull { (progress.questStars[it.id] ?: 0) < 3 }
 
     Column(
         modifier = modifier
@@ -70,7 +74,7 @@ fun AcademyMapScreen(
                 Text("Home", fontWeight = FontWeight.SemiBold)
             }
             Text(
-                text = "Cub Academy",
+                text = "Learning Path",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -95,6 +99,81 @@ fun AcademyMapScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            recommendedQuest?.let { quest ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenQuest(quest.id) }
+                        .testTag("card_recommended_quest"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = "Recommended next",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = quest.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = quest.hintText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            if (dueReviews.isNotEmpty()) {
+                Text(
+                    text = "Spaced reviews",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                dueReviews.forEachIndexed { index, dueReview ->
+                    val dueQuest = LearningCurriculum.findQuestById(dueReview.motifId)
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                dueQuest?.let { onOpenQuest(it.id) }
+                            }
+                            .testTag("card_due_spaced_review_$index"),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        ),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text(
+                                text = "Ready to retrain",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.secondary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = dueQuest?.title ?: "Missed lesson checkpoint",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "Due checkpoint ${index + 1} of ${dueReviews.size}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
             // Board Setup Mini-Game Card
             Card(
                 modifier = Modifier
@@ -116,12 +195,12 @@ fun AcademyMapScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Build the Kingdom Board!",
+                            text = "Board fundamentals",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "Learn how to set up every piece & \"Queen on her own color\"",
+                            text = "Set up the board correctly and reinforce piece placement",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                         )
@@ -130,15 +209,11 @@ fun AcademyMapScreen(
                 }
             }
 
-            CubAcademyCurriculum.worlds.forEach { world ->
-                val isUnlocked = world.isFree || progress.kingdomPassUnlocked
+            LearningCurriculum.worlds.forEach { world ->
                 WorldSectionCard(
                     world = world,
-                    isUnlocked = isUnlocked,
                     questStars = progress.questStars,
-                    onQuestClick = { qId ->
-                        if (isUnlocked) onOpenQuest(qId) else onRequirePass()
-                    },
+                    onQuestClick = onOpenQuest,
                 )
             }
         }
@@ -148,7 +223,6 @@ fun AcademyMapScreen(
 @Composable
 private fun WorldSectionCard(
     world: AcademyWorld,
-    isUnlocked: Boolean,
     questStars: Map<String, Int>,
     onQuestClick: (String) -> Unit,
 ) {
@@ -173,21 +247,6 @@ private fun WorldSectionCard(
                         world.subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isUnlocked) SafeEmerald.copy(alpha = 0.18f) else SunnyGold.copy(alpha = 0.22f),
-                ) {
-                    Text(
-                        text = when {
-                            world.isFree -> "FREE"
-                            isUnlocked -> "UNLOCKED"
-                            else -> "LOCKED"
-                        },
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
             }

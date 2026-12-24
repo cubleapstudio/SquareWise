@@ -10,14 +10,14 @@ enum class PieceColor {
 enum class PieceType(
     val fenChar: Char,
     val valueCp: Int,
-    val kidName: String,
+    val displayName: String,
 ) {
-    PAWN('p', 100, "Soldier"),
-    KNIGHT('n', 320, "Horse"),
-    BISHOP('b', 330, "Camel"),
-    ROOK('r', 500, "Elephant"),
-    QUEEN('q', 900, "Empress"),
-    KING('k', 20000, "Lion King");
+    PAWN('p', 100, "Pawn"),
+    KNIGHT('n', 320, "Knight"),
+    BISHOP('b', 330, "Bishop"),
+    ROOK('r', 500, "Rook"),
+    QUEEN('q', 900, "Queen"),
+    KING('k', 20000, "King");
 
     fun toFenChar(color: PieceColor): Char =
         if (color == PieceColor.WHITE) fenChar.uppercaseChar() else fenChar

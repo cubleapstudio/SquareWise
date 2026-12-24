@@ -59,7 +59,6 @@ data class BotProfile(
     val name: String,
     val tagline: String,
     val approxElo: Int,
-    val isFree: Boolean,
     val searchDepth: Int,
     val blunderChance: Float,
     val softmaxTemperature: Float,
@@ -72,10 +71,9 @@ data class BotProfile(
 object BotRoster {
     val SLEEPY_TURTLE = BotProfile(
         id = "sleepy_turtle",
-        name = "Sleepy Turtle",
-        tagline = "Gentle & forgiving — great for your very first games!",
+        name = "Beginner",
+        tagline = "Low-pressure practice with generous mistakes.",
         approxElo = 200,
-        isFree = true,
         searchDepth = 1,
         blunderChance = 0.55f,
         softmaxTemperature = 2.2f,
@@ -87,10 +85,9 @@ object BotRoster {
 
     val CURIOUS_SQUIRREL = BotProfile(
         id = "curious_squirrel",
-        name = "Curious Squirrel",
-        tagline = "Loves grabbing shiny pieces, misses sneaky traps.",
+        name = "Developing",
+        tagline = "Active play with occasional tactical oversights.",
         approxElo = 500,
-        isFree = true,
         searchDepth = 2,
         blunderChance = 0.30f,
         softmaxTemperature = 1.2f,
@@ -102,10 +99,9 @@ object BotRoster {
 
     val BRAVE_FOX = BotProfile(
         id = "brave_fox",
-        name = "Brave Fox",
-        tagline = "Plays solid openings and spots clever forks.",
+        name = "Club Player",
+        tagline = "Balanced development and basic tactical awareness.",
         approxElo = 900,
-        isFree = false,
         searchDepth = 3,
         blunderChance = 0.12f,
         softmaxTemperature = 0.6f,
@@ -117,10 +113,9 @@ object BotRoster {
 
     val CLEVER_BADGER = BotProfile(
         id = "clever_badger",
-        name = "Clever Badger",
-        tagline = "Defends tightly and punishes hanging pieces.",
+        name = "Advanced",
+        tagline = "Reliable defense with stronger tactical conversion.",
         approxElo = 1350,
-        isFree = false,
         searchDepth = 3,
         blunderChance = 0.04f,
         softmaxTemperature = 0.25f,
@@ -132,10 +127,9 @@ object BotRoster {
 
     val WISE_OWL = BotProfile(
         id = "wise_owl",
-        name = "Wise Owl",
-        tagline = "Master tactician — sharp, patient, and strong!",
+        name = "Expert",
+        tagline = "Deep calculation for serious training games.",
         approxElo = 1800,
-        isFree = false,
         searchDepth = 4,
         blunderChance = 0.0f,
         softmaxTemperature = 0.0f,

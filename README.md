@@ -1,14 +1,38 @@
-# Chess Cub: Animated Board 🦁♟️
+# SquareWise — Chess Laboratory
 
-A playful, U/A-rated, kid-friendly Android chess game built to teach beginners as young as 5 years old—combining progressive mini-board adventures, a Visual Safety Coach, customizable AI personas, and charming slapstick capture animations (like an armored Elephant Rook playfully trampling a Soldier Pawn!).
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Android CI](https://github.com/cubleapstudio/SquareWise/actions/workflows/ci.yml/badge.svg)](https://github.com/cubleapstudio/SquareWise/actions/workflows/ci.yml)
 
-## Standout Features (USPs)
-- **Designed for Ages 5+ & True Beginners**: Zero-reading-required visual hints, friendly voiceovers, and progressive piece unlocks starting on 4×4 and 5×5 boards.
-- **Visual Safety Coach**: Colorblind-safe move dots, danger/shield square indicators, and gentle Undo/Hint explanations.
-- **Cartoon Capture Theatre (Optional)**: U/A-rated, zero-gore slapstick animations (toggleable: *Always* / *Major Captures Only* / *Off*).
-- **Customizable AI Opponents**: Named animal personas (*Sleepy Turtle* ~200 ELO up to *Wise Owl* ~1800+ ELO) plus a Custom Opponent Lab (skill, blunder rate, play style, and piece handicaps).
-- **Two-Player Pass-and-Play**: Shared-device mode with optional training wheels for parent-child play.
-- **Google Play Families Ready**: Offline-first, zero ads, zero behavioral tracking, with a Parental Gate protecting a single optional IAP (*Kingdom Pass*).
+**SquareWise** is an open-source Android chess laboratory by **[Cub Leap Studio](https://github.com/cubleapstudio)**, built for deliberate practice, guided analysis, and progressively harder positions.
 
-## Documentation
-- [Master Development Plan](docs/PLAN.md)
+## Features
+
+- **Learning Path**: Structured lessons covering rules, tactics, calculation, spaced repetition, and practical endgames.
+- **Practice vs. Engine**: Configurable opponents with adjustable target ELO (`200–2200`), search depth, error rate, style, and handicaps.
+- **Player Rating**: Automatic ELO rating calculation and rated match history across engine games.
+- **Play a Match**: Over-the-board pass-and-play with move safety, undo, hints, and promotion handling.
+- **Review Decisions**: Post-game turning-point summaries, PGN import/export, and saved game history.
+- **Offline-First**: Local Room & DataStore persistence with no account, permissions, or telemetry required.
+
+## Architecture
+
+- `:core:engine`: Pure Kotlin chess rules, FEN/PGN codecs, ELO calculator, curriculum, coaching, analysis, and AI.
+- `:core:data`: DataStore settings, Room progress/history, and repository abstractions.
+- `:app`: Jetpack Compose UI, Navigation 3, audio, animations, and responsive Material 3 layouts.
+
+## Getting Started
+
+```bash
+git clone https://github.com/cubleapstudio/SquareWise.git
+cd SquareWise
+./gradlew test
+./gradlew lintDebug :app:assembleDebug
+```
+
+## Contributing
+
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+## License
+
+Licensed under the [Apache License, Version 2.0](LICENSE). Copyright 2026 Cub Leap Studio.

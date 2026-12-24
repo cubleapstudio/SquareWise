@@ -11,27 +11,40 @@ private val DarkColorScheme = darkColorScheme(
     primary = MeadowGreen,
     onPrimary = Color.White,
     secondary = SunnyGold,
-    onSecondary = Color(0xFF2C1E00),
+    onSecondary = Color(0xFF1F1600),
+    secondaryContainer = DarkTonalContainer,
+    onSecondaryContainer = DarkOnTonalContainer,
+    tertiary = LabAccent,
     background = DarkForestBg,
     surface = DarkForestSurface,
-    onBackground = Color(0xFFF3EFE4),
-    onSurface = Color(0xFFF3EFE4),
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = DarkTextSecondary,
+    onBackground = DarkTextPrimary,
+    onSurface = DarkTextPrimary,
+    outline = DarkOutline,
+    outlineVariant = DarkSurfaceVariant,
 )
 
 private val LightColorScheme = lightColorScheme(
     primary = ForestGreen,
     onPrimary = Color.White,
     secondary = SunnyGold,
-    onSecondary = Color(0xFF2C1E00),
-    tertiary = StorybookWood,
-    background = StorybookCream,
-    surface = StorybookSurface,
-    onBackground = Color(0xFF2A2118),
-    onSurface = Color(0xFF2A2118),
+    onSecondary = Color(0xFF1F1600),
+    secondaryContainer = LabTonalContainer,
+    onSecondaryContainer = LabOnTonalContainer,
+    tertiary = LabAccent,
+    background = LabBackground,
+    surface = LabSurface,
+    surfaceVariant = LabSurfaceVariant,
+    onSurfaceVariant = LabTextSecondary,
+    onBackground = LabTextPrimary,
+    onSurface = LabTextPrimary,
+    outline = LabOutline,
+    outlineVariant = LabSurfaceVariant,
 )
 
 @Composable
-fun ChessCubTheme(
+fun ChessLabTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
