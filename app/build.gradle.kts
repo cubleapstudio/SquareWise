@@ -17,7 +17,7 @@ android {
     namespace = "com.chesscub.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.chesscub.app"
+        applicationId = "com.cubleapstudio.squarewise"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
