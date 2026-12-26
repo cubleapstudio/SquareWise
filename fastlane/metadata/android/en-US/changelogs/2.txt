@@ -1,0 +1,2 @@
+* Added 512x512 Fastlane app icon and store screenshots
+* Release-signed APK builds for IzzyOnDroid and F-Droid reproducible builds
